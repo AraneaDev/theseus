@@ -43,7 +43,7 @@ or a listening network service.
 
 ## Status
 
-> **Status:** pre-release. The first tagged release will be 0.0.1. The lifecycle
+> **Status:** released. Binaries are not attached, so install from source. The lifecycle
 > engine, CLI, TUI, Claude Code plugin and MCP lifecycle checks, the MCP server,
 > and the native Linux, macOS and Windows controllers are merged and accepted in
 > same-source native and Docker CI. Native helper, machine/VM adapter and service
