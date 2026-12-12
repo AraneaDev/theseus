@@ -12,6 +12,11 @@ Rust launcher alone does not establish platform acceptance. Consult the
 [source-specific CI
 results](https://github.com/AraneaDev/theseus/actions/workflows/ci.yml).
 
+A pull request that only changes `README.md`, `ROADMAP.md`, `CHANGELOG.md` or
+files under `docs/` skips the native and Docker suites. The exception is
+`docs/agents/mcp-server.md`, whose examples a unit test checks. Every push to
+`main` runs all suites.
+
 Run the shared CI checks locally before pushing, without registering a runner.
 The optional [commit hooks](#commit-style-and-local-hooks) do not run them. Python 3, a native stable Rust toolchain with rustfmt and
 clippy, and Node.js for the existing observer controls must be available. Use
