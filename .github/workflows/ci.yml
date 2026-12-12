@@ -7,8 +7,63 @@ on:
 permissions:
   contents: read
 jobs:
+  changes:
+    # A pull request that only touches prose skips the native and Docker suites.
+    # The list names what is safe rather than matching every .md file: most
+    # markdown under examples/ and tests/ is fixture input, and a unit test
+    # compiles docs/agents/mcp-server.md in. Pushes to main always run in full,
+    # because their results are the release evidence.
+    name: changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      docs_only: ${{ steps.classify.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: ${{ github.event_name == 'pull_request' }}
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Classify the changed files
+        id: classify
+        if: ${{ github.event_name == 'pull_request' }}
+        shell: bash
+        run: |
+          # HEAD is the merge commit, so its first parent is the base branch.
+          # --no-renames lists both sides of a move out of the source tree.
+          files=$(git diff --name-only --no-renames HEAD^1 HEAD)
+          printf '%s\n' "$files"
+          docs_only=true
+          [[ -n "$files" ]] || docs_only=false
+          while IFS= read -r file; do
+            case "$file" in
+              docs/agents/mcp-server.md) docs_only=false ;;
+              README.md | ROADMAP.md | CHANGELOG.md | docs/*) ;;
+              *) docs_only=false ;;
+            esac
+          done <<< "$files"
+          printf 'docs_only=%s\n' "$docs_only" | tee -a "$GITHUB_OUTPUT"
+
+  host-package-docs-only:
+    # A skipped matrix job never expands its name, so the three required
+    # host-package checks would stay pending. This reports them instead.
+    name: host-package (${{ matrix.os }})
+    needs: changes
+    if: ${{ needs.changes.outputs.docs_only == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 1
+    strategy:
+      matrix:
+        os: [ubuntu-24.04, macos-15, windows-2025]
+    steps:
+      - run: echo "Only documentation changed; the native suite was not run."
+
   host-package:
     name: host-package (${{ matrix.os }})
+    needs: changes
+    # !cancelled() keeps this running when the classification itself fails:
+    # a skipped job counts as passed for a required check.
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     strategy:
@@ -268,6 +323,8 @@ jobs:
     # docker:dind sidecar: the example recipe's tool starts containers on it,
     # and the test checks that nothing is left on the runner's daemon.
     name: docker sidecar
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -293,6 +350,8 @@ jobs:
 
   docker:
     name: docker (all eight required suites)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     steps:
