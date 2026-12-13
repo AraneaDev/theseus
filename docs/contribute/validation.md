@@ -230,6 +230,12 @@ Leave `separate-pull-requests` at its default. The release gate recognizes the
 single `release-please--branches--main--components--theseus` branch. Release
 Please only prepares the PR. Its manual dispatch cannot publish.
 
+On pushes and manual runs, a read-only job checks the manifest on current
+main against the latest published GitHub release. While the versions differ,
+the PR writer stays idle. A tag alone does not count as publication. If a
+change landed during that interval, run Release Please on main after the
+release appears or let the next qualifying push pick it up.
+
 Only a push to main changing the manifest version can publish. The read-only
 CI gate requires the exact merged release PR with its pending label and a
 matching Cargo version. It checks all three host jobs, the eight-suite Docker
@@ -246,8 +252,11 @@ Python 3.11 or newer. These offline checks include the workspace versions,
 lockfile entries, latest changelog heading and vendored Crossterm inventory.
 The main push gate runs them before issuing publication outputs. If acceptance
 fails transiently, rerun **all** jobs of that push together. A partial rerun
-cannot supply the required evidence. If source changes are necessary, retire
-the failed PR's pending label and prepare a fresh version through Release Please.
+cannot supply the required evidence. If an unpublished version needs a source fix,
+retire its pending label and merge the fix through review. While automatic PR
+preparation is paused, prepare a replacement release PR manually on the
+release branch with the pending label and a fresh version across all release
+files. Require the same checks and final main acceptance.
 If the tag was already created, inspect the tag SHA, release and PR labels
 before manual recovery. Never move a published tag.
 

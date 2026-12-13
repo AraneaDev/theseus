@@ -17,7 +17,28 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  published:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      # Read current main even for a queued push or a rerun of an older event.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - id: check
+        run: python3 scripts/release_ready.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   release-please:
+    needs: published
+    if: needs.published.outputs.ready == 'true'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
