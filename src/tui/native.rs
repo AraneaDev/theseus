@@ -15,9 +15,9 @@ use crossterm::event::{KeyCode, KeyEvent};
 use ratatui::{
     Frame,
     layout::{Constraint, Layout},
-    style::{Color, Modifier},
+    style::Modifier,
     text::{Line, Span},
-    widgets::{Block, Borders, Paragraph, Tabs, Wrap},
+    widgets::{Paragraph, Wrap},
 };
 
 pub struct NativeView {
@@ -313,7 +313,7 @@ pub fn render(frame: &mut Frame, app: &App) -> bool {
         header.push(if app.active {
             Span::styled(
                 format!("  │ {} running {clock}", super::render::spinner(elapsed)),
-                theme::tone(Color::Cyan),
+                theme::mint(),
             )
         } else {
             Span::styled(format!("  │ ran {clock}"), theme::dim())
@@ -331,29 +331,17 @@ pub fn render(frame: &mut Frame, app: &App) -> bool {
     ])
     .split(area);
     frame.render_widget(
-        Paragraph::new(Line::from(header)).block(
-            Block::default()
-                .title("Theseus native")
-                .borders(Borders::ALL)
-                .border_style(theme::dim()),
-        ),
+        Paragraph::new(Line::from(header)).block(theme::plain_panel("Theseus native", false)),
         regions[0],
     );
     if view.report.is_some() {
-        let names = view.selector_names();
-        app.hits.borrow_mut().native_tabs =
-            super::mouse::tab_areas(regions[1], names.iter().map(|n| n.chars().count()))
-                .into_iter()
-                .zip(0..names.len())
-                .collect();
-        frame.render_widget(
-            Tabs::new(names.iter().copied())
-                .select(view.selector)
-                .highlight_style(
-                    theme::tone(Color::Cyan).add_modifier(Modifier::BOLD | Modifier::UNDERLINED),
-                ),
-            regions[1],
-        );
+        let titles = view
+            .selector_names()
+            .iter()
+            .copied()
+            .map(Line::raw)
+            .collect();
+        app.hits.borrow_mut().native_tabs = theme::tabs(frame, regions[1], titles, view.selector);
     }
     let mut lines = body.split('\n');
     let mut text = vec![Line::styled(

@@ -461,6 +461,15 @@ fn help_overlay_lists_grouped_bindings_and_swallows_other_keys() {
     press(&mut app, KeyCode::Char('?'));
     let small = rows(&app, 40, 12);
     assert!(small.iter().any(|row| row.contains("Help")), "{small:?}");
+    assert!(small.join("\n").contains("↑↓ scroll"));
+    press(&mut app, KeyCode::End);
+    let bottom = rows(&app, 40, 12).join("\n");
+    assert!(bottom.contains("Ctrl-C"), "{bottom}");
+    press(&mut app, KeyCode::Up);
+    assert_ne!(rows(&app, 40, 12).join("\n"), bottom);
+    press(&mut app, KeyCode::Esc);
+    press(&mut app, KeyCode::Char('?'));
+    assert_eq!(rows(&app, 40, 12), small);
 }
 
 #[test]

@@ -232,7 +232,7 @@ fn scene(frame: usize, direction: Direction) -> Vec<Line<'static>> {
                         } else if (2..=13).contains(&y) && ch == '.' {
                             Style::default().fg(Color::Yellow)
                         } else {
-                            Style::default().fg(Color::Cyan)
+                            super::theme::mint()
                         };
                         Span::styled(ch.to_string(), style)
                     })
@@ -388,7 +388,10 @@ mod tests {
         let buffer = terminal.backend().buffer();
         assert_eq!(buffer[(28, 5)].fg, Color::White);
         assert_eq!(buffer[(1, 11)].fg, Color::Yellow);
-        assert_eq!(buffer[(3, 2)].fg, Color::Cyan);
+        assert_eq!(
+            buffer[(3, 2)].fg,
+            crate::tui::theme::mint().fg.unwrap_or(Color::Reset)
+        );
         assert_eq!(buffer[(11, 16)].fg, Color::DarkGray);
     }
 

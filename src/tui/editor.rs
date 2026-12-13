@@ -4,7 +4,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::{
     Frame,
     layout::Rect,
-    style::{Color, Modifier, Style},
+    style::{Color, Style},
     text::Span,
 };
 use std::cell::{Cell, RefCell};
@@ -70,10 +70,8 @@ impl Syntax {
     fn style(self) -> Style {
         match self {
             Self::Plain => Style::default(),
-            Self::Header => Style::default()
-                .fg(Color::Cyan)
-                .add_modifier(Modifier::BOLD),
-            Self::Key => Style::default().fg(Color::Yellow),
+            Self::Header => super::theme::accent(),
+            Self::Key => super::theme::secondary(),
             Self::Punct | Self::Comment => Style::default().fg(Color::DarkGray),
             Self::Str => Style::default().fg(Color::Green),
         }
@@ -368,10 +366,18 @@ impl Editor {
             view.line_index + 1,
             view.column + 1
         );
-        draw_row(frame, area.x, area.y, width, &heading);
+        frame
+            .buffer_mut()
+            .set_stringn(area.x, area.y, heading, width, super::theme::accent());
         if area.height > 1 {
             let source_row = format!("Source: {}", bounded_safe(source, width.saturating_mul(4)));
-            draw_row(frame, area.x, area.y + 1, width, &source_row);
+            frame.buffer_mut().set_stringn(
+                area.x,
+                area.y + 1,
+                source_row,
+                width,
+                super::theme::secondary(),
+            );
         }
         if area.height > 3 {
             if view.elided_display && self.diagnostic.is_empty() {
@@ -384,13 +390,14 @@ impl Editor {
             }
         }
         if area.height > 2 {
-            draw_row(
-                frame,
-                area.x,
-                area.y + area.height - 1,
-                width,
-                "CtrlT test | CtrlS save | Esc close",
-            );
+            use super::theme::{Group, REQUIRED, footer, hint};
+            let hints = [
+                hint(Group::Editing, "CtrlT", "test", REQUIRED),
+                hint(Group::Editing, "CtrlS", "save", REQUIRED),
+                hint(Group::Editing, "Esc", "close", REQUIRED),
+            ];
+            let row = Rect::new(area.x, area.y + area.height - 1, area.width, 1);
+            frame.render_widget(footer("", &hints, area.width), row);
         }
         let current = view.line_index.checked_sub(view.top);
         for (row, segments) in view.rows.iter().enumerate() {
@@ -1087,8 +1094,16 @@ mod tests {
         assert_eq!(buffer[(0, 3)].fg, Color::DarkGray);
         assert_eq!(buffer[(2, 4)].fg, Color::Yellow, "current line number");
         assert_eq!(buffer[(4, 3)].fg, Color::DarkGray, "comment");
-        assert_eq!(buffer[(4, 4)].fg, Color::Cyan, "table header");
-        assert_eq!(buffer[(4, 5)].fg, Color::Yellow, "key");
+        assert_eq!(
+            buffer[(4, 4)].fg,
+            crate::tui::theme::mint().fg.unwrap_or(Color::Reset),
+            "table header"
+        );
+        assert_eq!(
+            buffer[(4, 5)].fg,
+            crate::tui::theme::secondary().fg.unwrap_or(Color::Reset),
+            "key"
+        );
         assert_eq!(buffer[(7, 5)].fg, Color::DarkGray, "equals");
         // The escaped quote stays inside the string; the comment follows it.
         for x in 9..15 {

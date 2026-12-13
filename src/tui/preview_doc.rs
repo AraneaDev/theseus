@@ -1,12 +1,12 @@
 //! Recipe preview as labelled, styled lines. Building it never executes anything;
 //! the plain-text form is the same content without styling.
-use super::{App, safe_text};
+use super::{App, safe_text, theme};
 use crate::{
     model::*,
     recipe::{CommandSpec, Expectation, JsonAssertion, Network},
 };
 use ratatui::{
-    style::{Color, Modifier, Style},
+    style::{Modifier, Style},
     text::{Line, Span},
 };
 use std::collections::BTreeMap;
@@ -25,19 +25,11 @@ impl Tone {
     fn style(self) -> Style {
         match self {
             Self::Plain => Style::default(),
-            Self::Heading => Style::default()
-                .fg(Color::Cyan)
-                .add_modifier(Modifier::BOLD),
-            Self::Label => Style::default().add_modifier(Modifier::BOLD),
-            Self::Name => Style::default()
-                .fg(Color::Yellow)
-                .add_modifier(Modifier::BOLD),
-            Self::Dim => Style::default().fg(Color::DarkGray),
-            Self::Selected => Style::default()
-                .fg(Color::Black)
-                .bg(Color::Green)
-                .add_modifier(Modifier::BOLD),
-            Self::Unselected => Style::default().fg(Color::DarkGray),
+            Self::Heading => theme::accent(),
+            Self::Label => theme::secondary(),
+            Self::Name => theme::secondary().add_modifier(Modifier::BOLD),
+            Self::Dim | Self::Unselected => theme::dim(),
+            Self::Selected => theme::selected_text(),
         }
     }
 }
