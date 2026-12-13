@@ -9,6 +9,7 @@ import unittest
 from unittest.mock import patch
 
 import release_gate as gate
+import release_ready
 import validate
 
 
@@ -48,6 +49,22 @@ class ReleaseSource(unittest.TestCase):
         for name, path in paths.items():
             with self.subTest(name=name):
                 self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), expected[name])
+
+
+class ReleasePreparation(unittest.TestCase):
+    def test_waits_until_the_manifest_version_is_published(self):
+        for latest, ready in [("v2.0.0", False), ("v2.0.1", True), ("v2.0.2", False)]:
+            with self.subTest(latest=latest), patch.object(
+                    release_ready, "output", return_value=latest) as api:
+                self.assertEqual(release_ready.can_prepare("owner/repo", "2.0.1"), ready)
+                api.assert_called_once_with("gh", "api", "repos/owner/repo/releases/latest",
+                                            "--jq", ".tag_name")
+
+    def test_missing_or_unreadable_release_never_authorizes_a_pr(self):
+        with patch.object(release_ready, "output", return_value=""):
+            self.assertFalse(release_ready.can_prepare("owner/repo", "2.0.1"))
+        with patch.object(release_ready, "output", side_effect=OSError("offline")):
+            self.assertRaises(OSError, release_ready.can_prepare, "owner/repo", "2.0.1")
 
 
 class ReleaseGate(unittest.TestCase):

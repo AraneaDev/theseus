@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.0.1](https://github.com/AraneaDev/theseus/compare/v2.0.0...v2.0.1) (2026-12-13)
+
+### Bug Fixes
+
+* Wait for the version on main to be published before preparing another release PR. This prevents duplicate changelog entries and unintended version bumps during acceptance.
+
 ## [2.0.0](https://github.com/AraneaDev/theseus/compare/v1.0.1...v2.0.0) (2026-12-13)
 
 
