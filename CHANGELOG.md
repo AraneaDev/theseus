@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.1.0](https://github.com/AraneaDev/theseus/compare/v2.0.1...v2.1.0) (2026-12-13)
+
+
+### Features
+
+* **tui:** adopt the Knossos palette and keep tabs and help accessible on small screens ([#44](https://github.com/AraneaDev/theseus/issues/44)) ([20a217d](https://github.com/AraneaDev/theseus/commit/20a217d4bc7507f6d2bd1153ad31b61ee891f608))
+
 ## [2.0.1](https://github.com/AraneaDev/theseus/compare/v2.0.0...v2.0.1) (2026-12-13)
 
 ### Bug Fixes
