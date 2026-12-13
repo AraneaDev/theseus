@@ -21,21 +21,29 @@ comparison cells the declared suite implies, computed from the manifest alone.
 
 ![Comparison suite preview: Will run line with lifecycle runs and compared cells, then Selection, Stages, Scopes and Variants with the baseline marked](../images/tui-comparison.svg)
 
-The footer shows the current status followed by the keys that apply in the
-current mode and focus; lower-priority hints are omitted when the terminal is
-too narrow. Press `?` for a centred key reference listing every binding of the
-current mode and focus, grouped as Navigate, Evidence, Logs, Run control and
-Editing; `?` or Esc closes it, and no other key acts while it is open. In the
-editor, the Save Copy name, confirmations and the `/` filter draft, `?` is
-ordinary text.
+The footer shows the current status and shortcuts for the current focus.
+Press `?` for the full list, including shortcuts hidden on narrow screens.
+Scroll long help with the arrows or `j/k`. Home and End jump to the top and
+bottom. Press `?` or Esc to close help. While help is open, shortcuts do not
+affect the underlying view. In the editor, the Save Copy name, confirmations
+and the `/` filter draft, `?` is ordinary text.
 
 ![Key help overlay over a saved report, grouping bindings as Navigate, Evidence, Logs and Run control](../images/tui-help.svg)
 
-Setting `NO_COLOR` to any non-empty value (see
-[no-color.org](https://no-color.org)) renders without colour; glyphs, bold,
-reverse video and layout are unchanged. It is read once at startup. Scenario, stage and comparison rows start with a status glyph (✓
+The workbench uses the Knossos palette shared with Nekyia and Phrourion.
+When `COLORTERM` is `truecolor` or `24bit`, mint highlights headings and keys,
+lavender marks labels and counts, and a dark green bar marks the selected row.
+Other terminals use ANSI colours and keep the terminal background. Set
+[`NO_COLOR`](https://no-color.org) to any non-empty value before startup to
+disable colours. The `>` marker, bold text, reverse video and focus borders
+still identify selections, matches and focus.
+
+Scenario, stage and comparison rows start with a status glyph (✓
 passed, ✗ failed, ! review, … incomplete or pending, ▸ running, – skipped), and the focused
 selector is marked `▶` with a heavy border. Evidence tabs show record counts.
+On narrow screens Theseus hides inactive counts first, then shows the tabs
+that fit around the active one. Use the left and right arrows in evidence
+focus to reach the other tabs.
 The scenario/stage column widens to fit the longest visible row when the
 terminal has room, keeping at least 70 columns for evidence. During a run the
 header shows a spinner, the running scenario and stage (from the latest engine
@@ -100,7 +108,7 @@ outcome and terminal restoration.
 
 During live or saved report viewing:
 
-![Saved report with the stage selector focused on an after-checks stage and the Files evidence tab listing fingerprinted records and the selected record's detail](../images/tui-evidence.svg)
+![Saved report with an after-checks stage selected and focus on the Files tab, showing the added sample-cli file and its SHA-256 digest](../images/tui-evidence.svg)
 
 - A saved report opens on the first scenario and stage needing attention:
   the first failed one (by stage or check outcome), else the first incomplete
@@ -149,7 +157,7 @@ comparison cell or evidence record row selects it and focuses that panel, a
 click on an evidence tab or a native evidence selector tab switches to it, and
 the wheel moves the selection of
 the list under the pointer or scrolls the detail, preview or native evidence
-under it. While the help overlay is open a click closes it; the editor,
+under it. In help, the wheel scrolls the shortcuts and a click closes help. The editor,
 confirmations and the filter draft ignore the mouse. Mouse capture is released
 on every exit path, together with raw mode and the alternate screen.
 

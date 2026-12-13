@@ -12,7 +12,7 @@ use ratatui::{
     layout::{Constraint, Layout},
     style::{Modifier, Style},
     text::{Line, Span},
-    widgets::{Block, Borders, Paragraph, Wrap},
+    widgets::{Block, Paragraph, Wrap},
 };
 use std::path::PathBuf;
 
@@ -147,7 +147,7 @@ fn bounded(text: &str) -> String {
     super::render::projection(text, 512)
 }
 fn panel(title: &str) -> Block<'_> {
-    Block::default().title(title).borders(Borders::ALL)
+    theme::plain_panel(title, false)
 }
 fn heading_field(label: &str, value: &str, width: usize, limit: usize) -> String {
     let available = width.saturating_sub(label.len());
@@ -207,7 +207,7 @@ pub(super) fn render(frame: &mut Frame, app: &App) {
         spans.push(if app.active {
             Span::styled(
                 format!(" | {} running {clock}", super::render::spinner(elapsed)),
-                theme::tone(ratatui::style::Color::Cyan),
+                theme::mint(),
             )
         } else {
             Span::styled(format!(" | ran {clock}"), theme::dim())

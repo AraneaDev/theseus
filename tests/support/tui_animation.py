@@ -70,7 +70,10 @@ class Session:
 ssize_t write(int fd, const void *buf, size_t count) {
     static int failed;
     ssize_t (*real_write)(int, const void *, size_t) = dlsym(RTLD_NEXT, "write");
-    if (fd == STDOUT_FILENO && !failed && memmem(buf, count, "T H E S E U S", 13)) {
+    // In monochrome the title spaces may be cursor moves. The maze's
+    // top edge is contiguous in the first frame in both colour modes.
+    static const char edge[] = "+--------------------------------+";
+    if (fd == STDOUT_FILENO && !failed && memmem(buf, count, edge, sizeof(edge) - 1)) {
         failed = 1;
         errno = EIO;
         return -1;

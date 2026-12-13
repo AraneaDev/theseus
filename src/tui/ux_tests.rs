@@ -196,7 +196,7 @@ fn mouse_clicks_and_wheel_map_through_the_rendered_layout() {
     use crossterm::event::{MouseButton, MouseEventKind::*};
     let click = Down(MouseButton::Left);
     let mut app = App::offline(running_report(), PathBuf::from("/saved"));
-    for (width, height) in [(140, 30), (80, 30)] {
+    for (width, height) in [(140, 30), (85, 30), (84, 30), (80, 30)] {
         app.scenario_index = 0;
         app.stage_index = 0;
         app.focus = Focus::Scenario;
@@ -269,4 +269,42 @@ fn mouse_clicks_and_wheel_map_through_the_rendered_layout() {
     app.editing_filter = true;
     pointer(&mut app, click, x, y);
     assert_eq!(app.scenario_index, before.0);
+}
+
+#[test]
+fn narrow_tab_window_keeps_original_mouse_targets_after_resize() {
+    use crossterm::event::{MouseButton, MouseEventKind};
+    let mut app = App::offline(running_report(), PathBuf::from("/saved"));
+    app.tab = Tab::Logs;
+    for width in [30, 140, 30] {
+        let screen = rows(&app, width, 30);
+        let tabs = app.hits.borrow().tabs.clone();
+        assert_eq!(tabs.last().unwrap().1, Tab::Logs);
+        if width == 30 {
+            assert_ne!(tabs[0].1, Tab::Stages);
+        }
+        for (rect, tab) in tabs {
+            let text: String = screen[rect.y as usize]
+                .chars()
+                .skip(rect.x as usize)
+                .take(rect.width as usize)
+                .collect();
+            assert!(text.contains(&format!("{tab:?}")), "{text}");
+        }
+    }
+    let rect = app
+        .hits
+        .borrow()
+        .tabs
+        .iter()
+        .find(|(_, tab)| *tab == Tab::Commands)
+        .unwrap()
+        .0;
+    pointer(
+        &mut app,
+        MouseEventKind::Down(MouseButton::Left),
+        rect.x + 1,
+        rect.y,
+    );
+    assert_eq!(app.tab, Tab::Commands);
 }

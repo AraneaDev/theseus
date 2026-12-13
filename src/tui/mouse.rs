@@ -79,6 +79,13 @@ pub(super) fn input(app: &mut App, event: MouseEvent) {
     if app.help {
         if click {
             app.help = false;
+        } else if let Some(down) = wheel {
+            let offset = app.help_scroll.get();
+            app.help_scroll.set(if down {
+                offset.saturating_add(WHEEL_LINES)
+            } else {
+                offset.saturating_sub(WHEEL_LINES)
+            });
         }
         return;
     }

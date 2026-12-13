@@ -197,8 +197,14 @@ fn jump(app: &mut App, forward: bool) {
 /// confirmations and the `/` filter draft.
 fn help_input(app: &mut App, key: KeyEvent) -> bool {
     if app.help {
-        if matches!(key.code, KeyCode::Esc | KeyCode::Char('?')) {
-            app.help = false;
+        let offset = app.help_scroll.get();
+        match key.code {
+            KeyCode::Esc | KeyCode::Char('?') => app.help = false,
+            KeyCode::Down | KeyCode::Char('j') => app.help_scroll.set(offset.saturating_add(1)),
+            KeyCode::Up | KeyCode::Char('k') => app.help_scroll.set(offset.saturating_sub(1)),
+            KeyCode::Home => app.help_scroll.set(0),
+            KeyCode::End => app.help_scroll.set(u16::MAX),
+            _ => {}
         }
         return true;
     }
@@ -209,6 +215,7 @@ fn help_input(app: &mut App, key: KeyEvent) -> bool {
         && !app.editing_filter
         && !super::preview_edit::modal(app)
     {
+        app.help_scroll.set(0);
         app.help = true;
         return true;
     }

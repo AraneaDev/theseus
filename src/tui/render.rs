@@ -9,13 +9,13 @@ use ratatui::{
     layout::{Constraint, Direction, Layout, Rect},
     style::{Color, Modifier, Style},
     text::{Line, Span, Text},
-    widgets::{Block, Borders, List, ListItem, ListState, Paragraph, Tabs, Wrap},
+    widgets::{List, ListState, Paragraph, Wrap},
 };
 pub fn render(frame: &mut Frame, app: &App) {
     *app.hits.borrow_mut() = Default::default();
     mode(frame, app);
     if app.help {
-        theme::help(frame, &help_hints(app));
+        theme::help(frame, &help_hints(app), &app.help_scroll);
     }
 }
 /// Every binding of the current mode: the footer's hints plus help-only ones.
@@ -130,12 +130,9 @@ fn mode(frame: &mut Frame, app: &App) {
     }
     frame.render_widget(footer, main[2]);
 }
-/// Outcome once, coloured counts, and the run id dimmed at the right.
+/// Outcome once, coloured counts, and the run id in lavender at the right.
 fn header(app: &App, width: u16) -> Paragraph<'static> {
-    let mut block = Block::default()
-        .title("Theseus")
-        .borders(Borders::ALL)
-        .border_style(theme::dim());
+    let mut block = theme::plain_panel("Theseus", false);
     let line = if let Some(r) = &app.report {
         let c = r.counts();
         let budget = (width as usize).saturating_sub(16) / 2;
@@ -154,7 +151,7 @@ fn header(app: &App, width: u16) -> Paragraph<'static> {
             block = block.title(
                 Line::from(Span::styled(
                     format!(" run {} ", safe_text(&id)),
-                    theme::dim(),
+                    theme::secondary(),
                 ))
                 .right_aligned(),
             );
@@ -208,14 +205,14 @@ fn header(app: &App, width: u16) -> Paragraph<'static> {
             vec![Line::from(spans), Line::from(activity)]
         }
     } else if app.has_started() {
-        vec![Line::raw("Theseus | Live evidence pending or unavailable")]
+        vec![Line::raw("Live evidence pending or unavailable")]
     } else if super::preview_edit::dirty(app) {
         vec![Line::styled(
-            "Theseus | UNSAVED draft — accepted preview below; no commands executed",
+            "UNSAVED draft — accepted preview below; no commands executed",
             theme::tone(Color::Yellow).add_modifier(Modifier::BOLD),
         )]
     } else {
-        vec![Line::raw("Theseus | Preview — no commands executed")]
+        vec![Line::raw("Preview — no commands executed")]
     };
     Paragraph::new(line).block(block).wrap(Wrap { trim: false })
 }
@@ -270,7 +267,7 @@ fn run_activity(app: &App) -> Vec<Span<'static>> {
     };
     let mut spans = vec![Span::styled("  │ ", theme::dim())];
     if app.active {
-        let accent = theme::tone(Color::Cyan);
+        let accent = theme::mint();
         spans.push(Span::styled(format!("{} ", spinner(elapsed)), accent));
         match running_stage(app) {
             Some((scenario, Some(stage))) => {
@@ -545,21 +542,23 @@ fn evidence(frame: &mut Frame, app: &App, area: Rect) {
         };
         let mut spans = vec![Span::raw(name)];
         if let Some(count) = count {
-            spans.push(Span::styled(format!(" {count}"), theme::dim()));
+            spans.push(Span::styled(format!(" {count}"), theme::secondary()));
         }
         Line::from(spans)
     });
-    let titles = titles.collect::<Vec<_>>();
-    app.hits.borrow_mut().tabs = super::mouse::tab_areas(parts[0], titles.iter().map(Line::width))
+    let mut titles = titles.collect::<Vec<_>>();
+    // Preserve the filtered count on the active tab before hiding neighbours.
+    if titles.iter().map(|t| t.width() + 3).sum::<usize>() > area.width as usize + 1 {
+        for (i, title) in titles.iter_mut().enumerate() {
+            if i != app.tab.index() {
+                title.spans.truncate(1);
+            }
+        }
+    }
+    app.hits.borrow_mut().tabs = theme::tabs(frame, parts[0], titles, app.tab.index())
         .into_iter()
-        .zip(Tab::ALL)
+        .map(|(rect, i)| (rect, Tab::ALL[i]))
         .collect();
-    frame.render_widget(
-        Tabs::new(titles).select(app.tab.index()).highlight_style(
-            theme::tone(Color::Cyan).add_modifier(Modifier::BOLD | Modifier::UNDERLINED),
-        ),
-        parts[0],
-    );
     record_panes(frame, app, parts[1], app.focus == Focus::Evidence);
 }
 /// All strings in outer chrome are bounded before interpolation/sanitization.
@@ -588,19 +587,18 @@ pub(super) fn record_panes(frame: &mut Frame, app: &App, area: Rect, focused: bo
     let rows = view
         .rows
         .iter()
-        .map(|row| ListItem::new(theme::highlighted(row.text.replace('\n', " | "), &needle)))
+        .enumerate()
+        .map(|(i, row)| {
+            theme::row(
+                theme::highlighted(row.text.replace('\n', " | "), &needle),
+                i + view.start == selected,
+            )
+        })
         .collect::<Vec<_>>();
     let mut state = ListState::default().with_selected(Some(selected.saturating_sub(view.start)));
     let block = theme::panel("Records — Home/End select", focused);
     let records = (block.inner(regions[0]), rows.len());
-    frame.render_stateful_widget(
-        List::new(rows)
-            .block(block)
-            .highlight_symbol("> ")
-            .highlight_style(Style::default().add_modifier(Modifier::BOLD)),
-        regions[0],
-        &mut state,
-    );
+    frame.render_stateful_widget(List::new(rows).block(block), regions[0], &mut state);
     {
         let mut hits = app.hits.borrow_mut();
         hits.records = Some(ListHit::drawn(

@@ -70,6 +70,7 @@ pub struct App {
     pub quit_requested: bool,
     /// The `?` key reference is open; it swallows every other key.
     pub help: bool,
+    pub help_scroll: std::cell::Cell<u16>,
     /// The user moved a selection or focus; completion then keeps their place.
     pub(super) navigated: bool,
 }
@@ -109,6 +110,7 @@ impl App {
             cancel_requested: false,
             quit_requested: false,
             help: false,
+            help_scroll: Default::default(),
             navigated: false,
         }
     }
