@@ -159,8 +159,12 @@ the guest, and removes it after the guest. It is journaled like the guest, so
 `theseus cleanup` recovers it after a crash, and it carries the ownership
 labels plus `io.theseus.role=docker-daemon`. The guest joins the daemon's
 network namespace and reaches it at `tcp://127.0.0.1:2375`; every step, check
-and requirement probe gets `DOCKER_HOST` set to that address unless its own
-`env` sets another. Nothing the guest starts runs on the host's daemon:
+and requirement probe gets `DOCKER_HOST` set to that address. With `[docker]`,
+`env` cannot change that address or set `DOCKER_CONTEXT`, and `pass_env`
+cannot forward either variable. Trusted scripts must also respect this endpoint.
+Comparisons create a separate daemon for each selected scenario of each variant
+that requests one. If it cannot be created or started, the scenario reports an
+infrastructure error before running lifecycle commands. By default,
 containers, images and networks a step creates live in the sidecar and go with
 it.
 
@@ -175,9 +179,13 @@ the report; the daemon image and the loaded images are not.
 path, so a bind mount a step asks for (`--volume /home/theseus/data:/data`)
 resolves to the guest's files and not to an empty directory in the sidecar.
 Each is a volume both containers mount; it hides whatever the guest image
-holds at that path, and it is removed with the daemon. `/`, `/proc`, `/sys`,
-`/dev` and `/inputs` cannot be shared. Observation, snapshots and checks read
-shared paths like any other.
+holds at that path, and it is removed with the daemon. Each entry must be
+`/home/theseus`, `/workspace` or a path below one of those directories.
+Use a single canonical absolute guest path. Host paths, volume options,
+colons, backslashes, control characters, empty components and `.` or `..`
+components are rejected. Move any previously shared data into one of the
+two disposable trees. Observation, snapshots and checks read shared paths
+like any other.
 
 The daemon container runs **privileged**, as a nested daemon has to. That is
 the one privileged container Theseus creates; the guest is created exactly as
@@ -213,8 +221,14 @@ contains public literal values; `pass_env` explicitly opts in named host
 variables. Values from `pass_env` are not serialized as metadata. Command
 evidence records forwarded names separately and omits overridden defaults;
 effective public literals remain visible. Applications can print secrets into
-logs. No credentials are forwarded automatically and no general secret redaction
+logs. Forwarded values can also appear in Docker CLI and guest process
+arguments. Avoid forwarding credentials, especially on shared machines. No credentials are forwarded automatically and no general secret redaction
 is promised.
+
+Literal stdout checks and executable path resolution require complete UTF-8
+output. Malformed bytes make this evidence incomplete, even if the displayed
+replacement text resembles the requested marker. Exit-only checks do not
+require UTF-8 output.
 
 Materialization preserves artifact bytes and sorted POSIX `/` manifest
 references. Unix controllers preserve source execute bits when staging files.

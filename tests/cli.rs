@@ -22,7 +22,24 @@ fn starter_is_parseable_offline_and_intentionally_fails_until_configured() {
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
+    assert!(String::from_utf8_lossy(&output.stdout).contains("theseus-inputs"));
+    std::fs::write(temp.path().join(".env"), "canary").unwrap();
+    std::fs::create_dir(temp.path().join(".theseus-runs")).unwrap();
     let recipe = theseus::recipe::load(&temp.path().join("theseus.toml")).unwrap();
+    for (name, path) in [
+        ("base", recipe.base_artifact.as_ref().unwrap()),
+        ("target", &recipe.target_artifact),
+    ] {
+        assert_eq!(
+            *path,
+            temp.path()
+                .join("theseus-inputs")
+                .join(name)
+                .canonicalize()
+                .unwrap()
+        );
+        assert_eq!(std::fs::read_dir(path).unwrap().count(), 0);
+    }
     recipe
         .validate_selection(
             &[
@@ -556,4 +573,55 @@ fn plugin_lifecycle_is_a_public_cli_selection() {
             ..
         })
     ));
+}
+
+#[test]
+fn init_never_adopts_an_existing_input_tree() {
+    let temp = tempfile::tempdir().unwrap();
+    let inputs = temp.path().join("theseus-inputs");
+    std::fs::create_dir(&inputs).unwrap();
+    std::fs::write(inputs.join("existing"), "keep").unwrap();
+    let output = cli().current_dir(temp.path()).arg("init").output().unwrap();
+    assert_eq!(output.status.code(), Some(2));
+    assert!(!temp.path().join("theseus.toml").exists());
+    assert_eq!(
+        std::fs::read_to_string(inputs.join("existing")).unwrap(),
+        "keep"
+    );
+}
+
+#[test]
+fn offline_preview_rejects_undeclared_selections_but_allows_drafts() {
+    let temp = tempfile::tempdir().unwrap();
+    std::fs::create_dir(temp.path().join("target")).unwrap();
+    let recipe = include_str!("fixtures/recipes/v2_clean.toml");
+    std::fs::write(temp.path().join("theseus.toml"), recipe).unwrap();
+    let preview = |args: &[&str]| {
+        cli()
+            .current_dir(temp.path())
+            .env("PATH", "/no-docker")
+            .args(["run", "--headless", "--preview"])
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    for (args, message) in [
+        (["--profile", "system"], "profile system is not defined"),
+        (
+            ["--scenario", "rollback"],
+            "scenario rollback is not declared",
+        ),
+    ] {
+        let rejected = preview(&args);
+        assert_eq!(rejected.status.code(), Some(2));
+        assert!(String::from_utf8_lossy(&rejected.stderr).contains(message));
+    }
+    let draft = recipe
+        .split("[profiles.user.steps.configure]")
+        .next()
+        .unwrap();
+    std::fs::write(temp.path().join("theseus.toml"), draft).unwrap();
+    let result = preview(&["--scenario", "clean"]);
+    assert!(result.status.success(), "{result:?}");
+    assert!(!temp.path().join(".theseus-runs").exists());
 }

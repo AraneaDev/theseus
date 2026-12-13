@@ -697,7 +697,7 @@ impl<E: Environment, F: FnMut(EngineEvent)> ScenarioContext<'_, E, F> {
                 );
                 let executed = self.execute(state, request, stage);
                 command_expectation = self.command_expectation(check, &executed);
-                checks::evaluate_command(check, &observed(&executed))
+                checks::evaluate_command(check, &check_observation(check, &executed))
             }
             Expectation::Executable { .. } => {
                 self.check_executable(state, check, stage, &mut command_expectation)
@@ -830,6 +830,7 @@ impl<E: Environment, F: FnMut(EngineEvent)> ScenarioContext<'_, E, F> {
         let resolved = resolution.stdout.trim().to_string();
         if state.availability != Availability::Running
             || resolution.record.error.is_some()
+            || !resolution.stdout_utf8
             || !resolution.stdout_complete
             || !resolved.starts_with('/')
             || resolved.contains('\n')
@@ -849,7 +850,11 @@ impl<E: Environment, F: FnMut(EngineEvent)> ScenarioContext<'_, E, F> {
             );
             let executed = self.execute(state, request, stage);
             *command_expectation = self.command_expectation(check, &executed);
-            checks::evaluate_executable(check, Some(&resolved), &observed(&executed))
+            checks::evaluate_executable(
+                check,
+                Some(&resolved),
+                &check_observation(check, &executed),
+            )
         }
     }
     fn check_unchanged(
@@ -950,7 +955,28 @@ fn check_changed(state: &State, check: &Check, path: &str, stage: &StageReport) 
         comparison: None,
     }
 }
+fn check_observation(check: &Check, executed: &ExecutedCommand) -> CommandObservation {
+    match &check.expectation {
+        Expectation::Command {
+            stdout_contains: None,
+            ..
+        }
+        | Expectation::Executable {
+            stdout_contains: None,
+            ..
+        } => capture_observation(executed),
+        _ => observed(executed),
+    }
+}
+
+/// A lossy display string cannot prove a literal marker or executable path.
 pub(super) fn observed(executed: &ExecutedCommand) -> CommandObservation {
+    let mut observation = capture_observation(executed);
+    observation.complete &= executed.stdout_utf8;
+    observation
+}
+
+fn capture_observation(executed: &ExecutedCommand) -> CommandObservation {
     CommandObservation {
         exit_status: executed.record.exit_status,
         stdout: executed.stdout.clone(),
@@ -959,5 +985,38 @@ pub(super) fn observed(executed: &ExecutedCommand) -> CommandObservation {
             && !executed.record.cancelled
             && executed.record.error.is_none(),
         error: executed.record.error.clone(),
+    }
+}
+
+#[cfg(test)]
+mod literal_tests {
+    use super::*;
+
+    #[test]
+    fn replacement_character_requires_actual_utf8_for_rollback_and_rejection() {
+        let expected = crate::recipe::ExpectedFailureContract {
+            expected_exit: 9,
+            stdout_contains: "�".into(),
+        };
+        for (bytes, outcome) in [
+            (&[0xff][..], CheckOutcome::Incomplete),
+            ("�".as_bytes(), CheckOutcome::Passed),
+        ] {
+            let mut record = CommandRecord::new("probe", "attempt");
+            record.exit_status = Some(9);
+            let executed = ExecutedCommand {
+                record,
+                stdout: String::from_utf8_lossy(bytes).into_owned(),
+                stdout_complete: true,
+                stdout_utf8: std::str::from_utf8(bytes).is_ok(),
+            };
+            assert!(capture_observation(&executed).complete);
+            let evidence = observed(&executed);
+            assert_eq!(
+                checks::assess_expected_failure(&expected, &evidence).outcome,
+                outcome
+            );
+            assert_eq!(checks::assess_rejection(9, "�", &evidence).outcome, outcome);
+        }
     }
 }

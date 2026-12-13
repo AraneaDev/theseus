@@ -11,7 +11,7 @@
 [![Language](https://img.shields.io/github/languages/top/AraneaDev/theseus)](https://github.com/AraneaDev/theseus)
 [![Last commit](https://img.shields.io/github/last-commit/AraneaDev/theseus?label=last%20commit)](https://github.com/AraneaDev/theseus/commits/main)
 [![Conventional Commits](https://img.shields.io/badge/commits-conventional-fe5196?logo=conventionalcommits&logoColor=white)](https://www.conventionalcommits.org/)
-[![Status](https://img.shields.io/badge/status-pre--release-orange)](#status)
+[![Status](https://img.shields.io/badge/status-source%20releases-blue)](#status)
 [![Website](https://img.shields.io/badge/website-aranea.dev-0b7285)](https://aranea.dev/tools/theseus)
 
 <img src="docs/images/tui-report.svg" alt="The Theseus workbench browsing a saved interrupted-rollback report: scenario and stage selectors with status glyphs, evidence tabs with record counts, and the selected record's detail" width="840">
@@ -43,14 +43,13 @@ or a listening network service.
 
 ## Status
 
-> **Status:** released. Binaries are not attached, so install from source. The lifecycle
-> engine, CLI, TUI, Claude Code plugin and MCP lifecycle checks, the MCP server,
-> and the native Linux, macOS and Windows controllers are merged and accepted in
-> same-source native and Docker CI. Native helper, machine/VM adapter and service
-> and desktop observations are merged and accepted in native CI. Acceptance that
-> needs outside infrastructure is still pending: supplied-machine SSH lifecycles,
-> VM reboot/reset, service managers on supplied machines and interactive
-> graphical desktop sessions. See the [roadmap](ROADMAP.md) for detail.
+> Theseus publishes [source releases](https://github.com/AraneaDev/theseus/releases).
+> Check the [CI results](https://github.com/AraneaDev/theseus/actions/workflows/ci.yml)
+> for the exact revision you plan to use. The v1.0.1 tag predates the release
+> gate and its [Windows manager check failed](https://github.com/AraneaDev/theseus/actions/runs/44106467549).
+> Supplied-machine SSH lifecycles, VM reboot and reset, service managers on
+> supplied machines and interactive graphical desktops still need external
+> qualification. See the [roadmap](ROADMAP.md).
 
 ## What you can do
 
@@ -81,7 +80,8 @@ contain files that require a maintainer's judgment.
 
 ## Install from source
 
-Use a current stable Rust toolchain and install from a checkout:
+The commands below install the current development branch using stable Rust.
+For a pinned release, follow the [installation and rollback guide](docs/get-started/installation.md).
 
 ```sh
 git clone https://github.com/AraneaDev/theseus.git

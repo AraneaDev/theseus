@@ -339,7 +339,19 @@ jobs:
             docker pull --quiet "$image"
           done
       - name: Real private daemon
-        run: cargo test --locked --test docker_sidecar -- --ignored
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          from scripts.validate import CASE_INVENTORY, Runner
+
+          # A successful Cargo exit can also mean zero tests matched.
+          runner = Runner(Path(os.environ["RUNNER_TEMP"]) / "sidecar-evidence")
+          runner.cargo("sidecar", "test", "--locked", "--test", "docker_sidecar",
+                       "--", "--ignored", "--format", "pretty",
+                       required_cases=CASE_INVENTORY["sidecar"])
+          PY
       - name: Nothing left on the runner's daemon
         if: ${{ always() }}
         run: |
@@ -404,3 +416,60 @@ jobs:
           path: ${{ env.THESEUS_ACCEPTANCE_EVIDENCE }}
           retention-days: 7
           if-no-files-found: error
+
+  release-gate:
+    needs: [changes, host-package, docker, docker-sidecar]
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      needs.changes.result == 'success' && needs.host-package.result == 'success' &&
+      needs.docker.result == 'success' && needs.docker-sidecar.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    outputs:
+      sha: ${{ steps.gate.outputs.sha }}
+      tag: ${{ steps.gate.outputs.tag }}
+      pr: ${{ steps.gate.outputs.pr }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: gate
+        shell: bash
+        run: |
+          python3 scripts/release_gate_test.py
+          python3 scripts/release_gate.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  publish:
+    needs: release-gate
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      needs.release-gate.result == 'success' && needs.release-gate.outputs.sha == github.sha &&
+      needs.release-gate.outputs.tag != '' && needs.release-gate.outputs.pr != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      # No source checkout or branch resolution in the write-enabled job.
+      - name: Create the tag only at the accepted SHA and publish that tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.release-gate.outputs.tag }}
+          PR: ${{ needs.release-gate.outputs.pr }}
+        run: |
+          set -euo pipefail
+          gh pr view "$PR" --json body --jq .body > "$RUNNER_TEMP/release-notes.md"
+          # Ref creation fails on an existing tag. Never replace or adopt one.
+          gh api --method POST "repos/$GH_REPO/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA"
+          test "$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq .object.sha)" = "$GITHUB_SHA"
+          gh release create "$TAG" --verify-tag --target "$GITHUB_SHA" --title "$TAG" --notes-file "$RUNNER_TEMP/release-notes.md"
+          gh pr edit "$PR" --remove-label "autorelease: pending" --add-label release

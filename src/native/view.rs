@@ -113,6 +113,15 @@ pub fn preview(
     recipe: &super::recipe::ValidatedNativeRecipe,
     launch: Option<&super::launch::LaunchAuthority>,
 ) -> Result<String> {
+    preview_selection(recipe, launch, &recipe.recipe.scenarios)
+}
+
+pub(crate) fn preview_selection(
+    recipe: &super::recipe::ValidatedNativeRecipe,
+    launch: Option<&super::launch::LaunchAuthority>,
+    scenarios: &[crate::model::ScenarioKind],
+) -> Result<String> {
+    use crate::model::{ScenarioKind, StepName};
     recipe.recipe.validate()?;
     let target = launch
         .map(|l| {
@@ -131,7 +140,7 @@ pub fn preview(
         recipe.digest,
         recipe.recipe.manifest_digest,
         recipe.recipe.os,
-        recipe.recipe.scenarios,
+        scenarios,
         recipe.recipe.leaves,
         recipe.recipe.base.length,
         recipe.recipe.base.sha256,
@@ -168,17 +177,31 @@ pub fn preview(
         )
     };
     for (step, command) in &recipe.recipe.steps {
-        text.push_str(&format!("Step {step}: {}", describe(command)));
+        let selected = match step {
+            StepName::InstallBase | StepName::Upgrade => scenarios.contains(&ScenarioKind::Upgrade),
+            StepName::InstallTarget => scenarios.iter().any(|s| *s != ScenarioKind::Upgrade),
+            StepName::Reinstall => scenarios.contains(&ScenarioKind::Reinstall),
+            _ => true,
+        };
+        if selected {
+            text.push_str(&format!("Step {step}: {}", describe(command)));
+        }
     }
-    for check in recipe.recipe.checks.iter().take(32) {
+    let checks = recipe.recipe.checks.iter().filter(|check| {
+        scenarios
+            .iter()
+            .any(|s| crate::model::checkpoint_applies(*s, check.checkpoint))
+    });
+    let total = checks.clone().count();
+    for check in checks.take(32) {
         text.push_str(&format!(
             "Check {:?}: {}",
             check.checkpoint,
             describe(&check.command)
         ));
     }
-    if recipe.recipe.checks.len() > 32 {
-        text.push_str(&format!("Check preview truncated: showing 32 of {}; use recipe inspection pages for all checks.\n",recipe.recipe.checks.len()));
+    if total > 32 {
+        text.push_str(&format!("Check preview truncated: showing 32 of {total}; use recipe inspection pages for all checks.\n"));
     }
     Ok(text)
 }

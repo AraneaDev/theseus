@@ -467,6 +467,8 @@ impl Environment for Docker {
         // Anonymous volumes the guest takes over with --volumes-from: both see
         // the same files at the same path, and removing the daemon with its
         // volumes removes them.
+        // ValidatedRecipe fields are public, so recheck at the CLI boundary.
+        crate::recipe::validate::validate_shared_paths(&config.share)?;
         for path in &config.share {
             command.args(["--volume", path]);
         }
@@ -505,6 +507,10 @@ impl Environment for Docker {
             (SCENARIO_LABEL.into(), scenario_id.into()),
         ]);
         let daemon = self.pending_daemon.take();
+        ensure!(
+            daemon.is_some() == recipe.recipe.docker.is_some(),
+            "private Docker daemon assignment does not match the requested guest"
+        );
         let network = match &daemon {
             Some(daemon) => format!("container:{}", daemon.container_id),
             None if recipe.recipe.network == Network::None => "none".into(),

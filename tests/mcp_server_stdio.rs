@@ -820,6 +820,40 @@ fn ordinary_rust_pipe_transcript_has_no_terminal_or_diagnostic_output() {
         );
         assert_eq!(inspect["ok"], true);
         assert_eq!(inspect["data"]["max_run_seconds"], 3600);
+        assert_eq!(inspect["data"]["requires_privileged_daemon"], false);
+        assert_eq!(inspect["data"]["requires"], json!([]));
+        assert_eq!(inspect["data"]["docker"], Value::Null);
+        let source = include_str!("../examples/docker-sidecar/theseus.toml").replace(
+            "id = \"docker-cli\"",
+            "id = \"docker-cli\"\nenv = { TOKEN = 'private-marker' }",
+        );
+        for private in [false, true] {
+            let recipe = if private {
+                source.clone()
+            } else {
+                source.replace(
+                    &source[source.find("[docker]").unwrap()..source.find("[artifacts]").unwrap()],
+                    "",
+                )
+            };
+            std::fs::write(temp.path().join("sidecar.toml"), recipe).unwrap();
+            let overview = tool(&mut server, NAMES[0], json!({"recipe_path":"sidecar.toml"}));
+            assert_eq!(overview["ok"], true, "{overview}");
+            let data = &overview["data"];
+            assert_eq!(data["requires_privileged_daemon"], private);
+            assert_eq!(data["requires"][0]["id"], "docker-cli");
+            assert_eq!(
+                data["requires"][1]["script"]["text"],
+                "docker version --format '{{.Server.Version}}'"
+            );
+            assert!(!overview.to_string().contains("private-marker"));
+            assert_eq!(data["docker"].is_null(), !private);
+            if private {
+                assert_eq!(data["docker"]["image"]["text"], "docker:28-dind");
+                assert_eq!(data["docker"]["share"][0]["text"], "/home/theseus");
+                assert_eq!(data["docker"]["load"][0]["text"], "ubuntu:24.04");
+            }
+        }
         let instance = inspect["server_instance"].as_str().unwrap();
         assert_eq!(instance.len(), 32);
         assert!(instance.bytes().all(|b| b.is_ascii_hexdigit()));

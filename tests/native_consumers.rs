@@ -199,6 +199,41 @@ fn public_cli_native_preview_and_report_are_offline_and_profiles_refuse() {
     assert!(stdout.contains("current helper account"));
     assert!(stdout.contains("unsupplied"));
     assert!(!temp.path().join(".theseus-runs").exists());
+    let mut multi = recipe_json();
+    multi["scenarios"] = serde_json::json!(["clean", "reinstall"]);
+    multi["steps"]["reinstall"] = multi["steps"]["install_target"].clone();
+    multi["steps"]["reinstall"]["id"] = "install-again".into();
+    for index in 0..2 {
+        let mut check = multi["checks"][index].clone();
+        let id = format!("reinstall-check-{index}");
+        check["id"] = id.clone().into();
+        check["command"]["id"] = id.into();
+        check["checkpoint"] = "reinstalled".into();
+        multi["checks"].as_array_mut().unwrap().push(check);
+    }
+    std::fs::write(&recipe, serde_json::to_vec(&multi).unwrap()).unwrap();
+    for scenario in ["clean", "reinstall"] {
+        let result = std::process::Command::new(bin)
+            .current_dir(temp.path())
+            .env("PATH", "/no-ssh-or-docker")
+            .args([
+                "run",
+                "--headless",
+                "--preview",
+                "--scenario",
+                scenario,
+                "--recipe",
+            ])
+            .arg(&recipe)
+            .output()
+            .unwrap();
+        assert!(result.status.success(), "{result:?}");
+        let text = String::from_utf8(result.stdout).unwrap();
+        assert_eq!(text.contains("Scenarios: [Clean]"), scenario == "clean");
+        assert_eq!(text.contains("Step reinstall:"), scenario == "reinstall");
+        assert_eq!(text.contains("reinstall-check-0"), scenario == "reinstall");
+    }
+    assert!(!temp.path().join(".theseus-runs").exists());
     let output = std::process::Command::new(bin)
         .current_dir(temp.path())
         .env("PATH", "/no-ssh-or-docker")

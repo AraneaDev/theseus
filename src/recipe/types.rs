@@ -82,8 +82,10 @@ pub struct GuestDocker {
     #[serde(default = "default_shared_paths")]
     pub share: Vec<String>,
 }
+pub(crate) const SHARED_GUEST_ROOTS: [&str; 2] = ["/home/theseus", "/workspace"];
+
 fn default_shared_paths() -> Vec<String> {
-    vec!["/home/theseus".into(), "/workspace".into()]
+    SHARED_GUEST_ROOTS.map(String::from).into()
 }
 pub const MAX_REQUIREMENTS: usize = 32;
 /// One guest prerequisite: a probe run as the runtime identity that must exit 0.

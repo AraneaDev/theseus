@@ -11,6 +11,6 @@ case ${1-} in
         cat "$data/result"
         ;;
     start) docker run --detach --name sample-runner-worker --network none --label sample-runner=1 ubuntu:24.04 sleep 3600 >/dev/null ;;
-    stop) docker rm --force sample-runner-worker >/dev/null 2>&1 || true ;;
+    stop) docker rm --force sample-runner-worker >/dev/null ;;
     *) exit 2 ;;
 esac

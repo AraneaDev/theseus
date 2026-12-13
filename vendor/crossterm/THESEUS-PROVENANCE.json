@@ -1,14 +1,17 @@
 {
   "added_files": {
-    "src/event/source/windows_vt.rs": "d38e387358237bc80a8ecb15a6d11f469ac51e35173336f3e23d0607ae925621"
+    "src/event/source/windows_vt.rs": "c203041c46044c3aa80934ae5a88387f66ebb1def7b0922e84a7f97e9cbb8fcb",
+    "src/event/windows_test_trace.rs": "36de6e1171dfd8493b6b8e45d3940e43924367a8d0c39bce6671c9d17ef5e0b0"
   },
   "archive_sha256": "829d955a0bb380ef178a640b91779e3987da38c9aea133b20614cfed8cdea9c6",
   "crate": "crossterm",
   "lock_base": "1b3240eeccc62b44befa27f7ec81efe5eba6f0e6",
   "modified_files": {
+    "Cargo.toml": "c406ef9ff46e835df96edab448dca4c550f77fa56eaf8cf858a8201fa16e823e",
+    "src/event.rs": "71fe7374950b2be41f657b9cc81c88556000322eafe825114ff38da9d35dc3a7",
     "src/event/source.rs": "e37b074a5c50d1fa152d43659706751b56dfe6cb5aa3aab5af01d82a816fa607",
     "src/event/source/unix/mio.rs": "05edccec7de3a08a44e77733d1cac54ff759637d69ababc96472d82579b109b1",
-    "src/event/source/windows.rs": "16ac70b4b09c022feaff0f4fa2936f7d08dcd281598555ee2f329d778f5e0895",
+    "src/event/source/windows.rs": "5985ec548ec6b136cc00b78cf668b981488a493767aae6f8e020bbee0c1cc040",
     "src/event/sys/unix/parse.rs": "70967544e4777b01f6f6a649a14ee14d1b426c13e0861d992e1e7e344da8f492",
     "src/event/sys/windows.rs": "e6e998c3afeb88e177124093fcc005099ebb044187c9abe5cdba9079b0decc05"
   },

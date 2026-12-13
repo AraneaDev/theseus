@@ -60,6 +60,28 @@ pub(crate) fn inspect(
                 crate::recipe::Network::None => Network::None,
                 crate::recipe::Network::Bridge => Network::Bridge,
             },
+            requires_privileged_daemon: recipe.docker.is_some(),
+            docker: recipe.docker.as_ref().map(|d| {
+                Box::new(InspectDaemon {
+                    image: TextPreview::new(&d.image, false),
+                    load: d.load.iter().map(|s| ShortPreview::new(s, false)).collect(),
+                    share: d
+                        .share
+                        .iter()
+                        .map(|s| ShortPreview::new(s, false))
+                        .collect(),
+                })
+            }),
+            // Keep the overview bounded in both wire formats. Never project env values.
+            requires: recipe
+                .requires
+                .iter()
+                .map(|r| InspectRequirement {
+                    id: r.id.clone(),
+                    script: Preview::new(&r.script, false),
+                    timeout_seconds: r.timeout_seconds,
+                })
+                .collect(),
             profiles: recipe.profiles.keys().copied().collect(),
             scenarios: validated.declared_scenarios(),
             artifacts: InspectArtifacts {

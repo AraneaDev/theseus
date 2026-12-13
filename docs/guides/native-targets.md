@@ -1,9 +1,8 @@
 # Supplied native targets
 
-The native catalog adapter is under development in [draft PR #1](https://github.com/AraneaDev/theseus/pull/1).
-It runs clean, upgrade and reinstall through the shared engine on an explicitly
+The native catalog adapter runs clean, upgrade and reinstall through the shared engine on an explicitly
 supplied disposable target. Real SSH, VM reset and native guest acceptance are
-still pending; see the [roadmap](../../ROADMAP.md) for the current gates.
+still pending. See the [roadmap](../../ROADMAP.md) for the current gates.
 
 ## Preview a recipe
 
