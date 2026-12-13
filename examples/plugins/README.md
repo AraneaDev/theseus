@@ -6,8 +6,8 @@ Stage an explicitly supplied native Linux ELF client without running it on the h
 python3 examples/plugins/prepare.py --client /explicit/path/to/claude \
   --client-version '2.1.312 (Claude Code)' --scope project \
   --output /tmp/new-plugin-workspace --image ubuntu:24.04
-cargo run --offline -- --no-animation validate --recipe /tmp/new-plugin-workspace/theseus.toml
-cargo run --offline -- --no-animation run --headless \
+cargo run --locked --offline --bin theseus -- --no-animation validate --recipe /tmp/new-plugin-workspace/theseus.toml
+cargo run --locked --offline --bin theseus -- --no-animation run --headless \
   --recipe /tmp/new-plugin-workspace/theseus.toml --profile user --scenario plugin-lifecycle
 ```
 

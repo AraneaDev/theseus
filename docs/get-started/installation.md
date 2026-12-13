@@ -20,10 +20,42 @@ you; Theseus does not change daemon settings or user groups. Recipes are
 intended for maintainer-controlled inputs. A container is not a hostile-code
 sandbox.
 
+## Pin, upgrade, roll back and uninstall
+
+Choose a tag from [source releases](https://github.com/AraneaDev/theseus/releases)
+and check the full [CI run](https://github.com/AraneaDev/theseus/actions/workflows/ci.yml)
+for its commit. The historical v1.0.1 release had a failed Windows check.
+Use a fresh checkout for each version. In the following commands, replace
+`TAG` with the chosen tag, including the leading `v`.
+
+```sh
+git clone --branch TAG --single-branch https://github.com/AraneaDev/theseus.git theseus-TAG
+cd theseus-TAG
+git rev-parse HEAD
+git status --short
+```
+
+Compare the full commit ID with the accepted CI revision and confirm the status
+output is empty before installing. Keep the prior checkout and its commit ID.
+The CLI version alone cannot identify a rebuild from a different commit.
+
+1. Before switching versions, finish active runs and resolve outstanding
+   cleanup with the version that created the resources. Preserve private run
+   evidence and recipes separately.
+2. Run `cargo install --path . --locked` from the chosen checkout. Check
+   `theseus --version` and `theseus validate --recipe examples/standalone/theseus.toml`.
+   Confirm your shell resolves the intended executable.
+3. To roll back, repeat the install and checks from the prior clean checkout.
+   Keep the newer reader available for newer evidence formats.
+4. To remove a Cargo installation, run `cargo uninstall theseus`. If you used
+   a custom Cargo install root, supply that same `--root` for removal.
+   Uninstalling the CLI leaves recipes, saved runs and Docker resources in
+   place. Complete cleanup before uninstalling.
+
 ## Native controllers and release qualification
 
 Release acceptance requires the same source to pass all three native host jobs
-and all eight Linux Docker suites. Native inherited-stdio qualification must
+and all eight Linux Docker suites, plus the separate private daemon job. Native inherited-stdio qualification must
 cover both ordinary Rust launchers and CPython `Popen` / `CreatePipe` launchers,
 alongside actual-binary suites. Every required launcher must pass; a passing
 Rust launcher alone does not establish platform acceptance. Consult the

@@ -220,21 +220,36 @@ repository root, with the `rust` release type. Its strategy reads the root
 `Cargo.toml`, every member `Cargo.toml` and every workspace entry in
 `Cargo.lock`, so all six crates always share one version and `--locked` builds
 keep working. A commit under `crates/` counts toward the root release. Only the
-root creates a GitHub release and a `vX.Y.Z` tag. Do not add per-crate packages
+root version gets a GitHub release and a `vX.Y.Z` tag. Do not add per-crate packages
 or the `cargo-workspace` and `linked-versions` plugins: with them a root-only
 release can bump member `Cargo.toml` files while leaving their `Cargo.lock`
 entries at the old version. `feat`, `fix`, `perf` and `refactor` commits appear
 in the changelog. The other types are hidden.
 
-Leave `separate-pull-requests` at its default. Setting it to `false` routes the
-single package through the merge plugin, which names the release branch without
-the `theseus` component, and release-please then refuses to tag the merged
-release pull request.
+Leave `separate-pull-requests` at its default. The release gate recognizes the
+single `release-please--branches--main--components--theseus` branch. Release
+Please only prepares the PR. Its manual dispatch cannot publish.
 
-After a release is created, a separate `validate` job checks out the released
-commit and runs formatting, clippy, the native fixture and the root library
-tests. If it fails, use "Re-run failed jobs": it retries validation without
-creating the release again.
+Only a push to main changing the manifest version can publish. The read-only
+CI gate requires the exact merged release PR with its pending label and a
+matching Cargo version. It checks all three host jobs, the eight-suite Docker
+job and the separate sidecar job, including required steps, for this SHA and
+run attempt. Missing, skipped, failed or duplicate results block publication.
+The sidecar job verifies the named test in `scripts/validation_cases.json`
+against Cargo's output. A run with zero matching tests fails.
+The write job creates a new tag directly at the accepted commit, verifies it,
+publishes the source release and updates the PR labels. It never adopts an
+existing tag or looks up a newer branch tip.
+
+Run `python3 scripts/release_gate_test.py` from the repository root with
+Python 3.11 or newer. These offline checks include the workspace versions,
+lockfile entries, latest changelog heading and vendored Crossterm inventory.
+The main push gate runs them before issuing publication outputs. If acceptance
+fails transiently, rerun **all** jobs of that push together. A partial rerun
+cannot supply the required evidence. If source changes are necessary, retire
+the failed PR's pending label and prepare a fresh version through Release Please.
+If the tag was already created, inspect the tag SHA, release and PR labels
+before manual recovery. Never move a published tag.
 
 The workflow opens release pull requests with the `RELEASE_PLEASE_TOKEN`
 repository secret, which is a fine-grained personal access token with

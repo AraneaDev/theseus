@@ -63,7 +63,7 @@ stdout_contains = "written inside the container"
 id = "no-containers-left"
 checkpoint = "uninstalled"
 kind = "command"
-script = "test -z \"$(docker ps --all --quiet --filter label=sample-runner=1)\" && echo none"
+script = 'ids=$(docker ps --all --quiet --filter label=sample-runner=1) && test -z "$ids" && echo none'
 expected_exit = 0
 stdout_contains = "none"
 

@@ -5,6 +5,7 @@ resolver = "3"
 
 [package]
 name = "theseus"
+default-run = "theseus"
 version = "1.0.1"
 edition = "2024"
 license = "MIT"

@@ -24,6 +24,8 @@ pub(super) fn scenario<E: Environment, F: FnMut(EngineEvent)>(
     )? {
         c.journal.resources.push(companion);
         c.store.save_journal(c.journal)?;
+    } else if c.recipe.recipe.docker.is_some() {
+        anyhow::bail!("requested private Docker daemon unavailable before guest creation");
     }
     let resource =
         c.environment

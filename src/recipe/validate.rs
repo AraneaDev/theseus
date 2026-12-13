@@ -27,7 +27,7 @@ impl ValidatedRecipe {
             .unwrap_or_else(|| vec![ScenarioKind::Clean, ScenarioKind::Upgrade])
     }
 
-    pub fn validate_selection(
+    pub(crate) fn validate_membership(
         &self,
         profiles: &[ProfileName],
         scenarios: &[ScenarioKind],
@@ -44,11 +44,23 @@ impl ValidatedRecipe {
             );
         }
         for name in profiles {
-            let profile = self
-                .recipe
-                .profiles
-                .get(name)
-                .with_context(|| format!("profile {name} is not defined"))?;
+            ensure!(
+                self.recipe.profiles.contains_key(name),
+                "profile {name} is not defined"
+            );
+        }
+        Ok(())
+    }
+
+    pub fn validate_selection(
+        &self,
+        profiles: &[ProfileName],
+        scenarios: &[ScenarioKind],
+    ) -> Result<()> {
+        self.validate_membership(profiles, scenarios)?;
+        let declared = self.declared_scenarios();
+        for name in profiles {
+            let profile = &self.recipe.profiles[name];
             for scenario in scenarios {
                 super::validate_mcp_contract(profile, *scenario)?;
                 let required = self.required_steps(name, profile, scenario, &declared)?;
@@ -283,8 +295,9 @@ pub fn parse_bytes(path: &Path, bytes: &[u8]) -> Result<ValidatedRecipe> {
     let (plugin_declared, interrupted_rollback_declared, rollback_declared, downgrade_declared) =
         validate_schema_scenarios(&recipe)?;
     validate_recipe_basics(&mut recipe)?;
-    validate_guest_docker(&mut recipe, plugin_declared)?;
+    validate_guest_docker(&recipe, plugin_declared)?;
     let rules = RecipeRules {
+        private_daemon: recipe.docker.is_some(),
         schema_version: recipe.schema_version,
         network: recipe.network,
         scenarios: recipe.scenarios.as_ref(),
@@ -341,6 +354,7 @@ pub fn parse_bytes(path: &Path, bytes: &[u8]) -> Result<ValidatedRecipe> {
 
 /// Recipe-wide facts the per-profile validation reads while the profiles are borrowed mutably.
 struct RecipeRules<'a> {
+    private_daemon: bool,
     schema_version: u32,
     network: Network,
     scenarios: Option<&'a Vec<ScenarioKind>>,
@@ -461,6 +475,7 @@ fn validate_requirements(recipe: &Recipe, plugin_declared: bool) -> Result<()> {
         );
         ensure!(ids.insert(id), "duplicate requirement ID {id}");
         validate_command(
+            recipe.docker.is_some(),
             &requirement.script,
             requirement.timeout_seconds,
             &requirement.env,
@@ -486,8 +501,8 @@ fn validate_image_reference(reference: &str, what: &str) -> Result<()> {
 
 /// Schema 10 guest Docker daemon. The sidecar changes no stage sequence, but
 /// plugin and MCP lifecycles are not rehearsed with one, so they declare none.
-fn validate_guest_docker(recipe: &mut Recipe, plugin_declared: bool) -> Result<()> {
-    let Some(docker) = &mut recipe.docker else {
+fn validate_guest_docker(recipe: &Recipe, plugin_declared: bool) -> Result<()> {
+    let Some(docker) = &recipe.docker else {
         return Ok(());
     };
     ensure!(
@@ -509,23 +524,26 @@ fn validate_guest_docker(recipe: &mut Recipe, plugin_declared: bool) -> Result<(
         validate_image_reference(image, "docker.load")?;
         ensure!(loaded.insert(image), "duplicate docker.load image {image}");
     }
+    validate_shared_paths(&docker.share)
+}
+
+/// Only a single guest destination may reach Docker's --volume argument.
+/// A colon would turn it into a source/destination mount specification.
+pub(crate) fn validate_shared_paths(paths: &[String]) -> Result<()> {
     ensure!(
-        (1..=super::MAX_SHARED_PATHS).contains(&docker.share.len()),
-        "docker.share lists 1 to {} guest paths",
-        super::MAX_SHARED_PATHS
+        (1..=MAX_SHARED_PATHS).contains(&paths.len()),
+        "docker.share lists 1 to {MAX_SHARED_PATHS} guest paths"
     );
-    for path in &mut docker.share {
-        *path = normalize_container_path(path)?;
+    for (index, path) in paths.iter().enumerate() {
         ensure!(path != "/", "sharing the entire filesystem is forbidden");
         ensure!(
-            !["/proc", "/sys", "/dev", "/inputs"]
-                .iter()
-                .any(|p| contained(path, p) || contained(p, path)),
-            "unsupported docker.share path {path}"
+            SHARED_GUEST_ROOTS.iter().any(|root| contained(path, root))
+                && !path.contains([':', '\\'])
+                && !path.chars().any(char::is_control)
+                && normalize_container_path(path)? == *path,
+            "unsupported docker.share path {path:?}. Use a canonical guest path in /home/theseus or /workspace"
         );
-    }
-    for (index, path) in docker.share.iter().enumerate() {
-        for other in &docker.share[..index] {
+        for other in &paths[..index] {
             ensure!(
                 !contained(path, other) && !contained(other, path),
                 "overlapping docker.share paths: {other} and {path}"
@@ -684,6 +702,7 @@ fn validate_profile_steps(rules: &RecipeRules<'_>, profile: &Profile) -> Result<
     }
     for command in profile.steps.values() {
         validate_command(
+            rules.private_daemon,
             &command.script,
             command.timeout_seconds,
             &command.env,
@@ -759,6 +778,9 @@ fn validate_check_expectation(rules: &RecipeRules<'_>, check: &mut Check) -> Res
                 "mcp_stdio requires recipe schema version 8"
             );
             probe.validate()?;
+            if rules.private_daemon {
+                validate_daemon_env(&probe.env, &[])?;
+            }
         }
         Expectation::JsonCommand {
             script,
@@ -773,7 +795,13 @@ fn validate_check_expectation(rules: &RecipeRules<'_>, check: &mut Check) -> Res
                 rules.schema_version >= 7,
                 "json_command requires recipe schema version 7"
             );
-            validate_command(script, *timeout_seconds, env, pass_env)?;
+            validate_command(
+                rules.private_daemon,
+                script,
+                *timeout_seconds,
+                env,
+                pass_env,
+            )?;
             validate_exit(*expected_exit)?;
             super::validate_json_assertions(assertions, *max_stdout_bytes)?;
         }
@@ -785,7 +813,13 @@ fn validate_check_expectation(rules: &RecipeRules<'_>, check: &mut Check) -> Res
             expected_exit,
             ..
         } => {
-            validate_command(script, *timeout_seconds, env, pass_env)?;
+            validate_command(
+                rules.private_daemon,
+                script,
+                *timeout_seconds,
+                env,
+                pass_env,
+            )?;
             validate_exit(*expected_exit)?;
         }
         Expectation::Executable {
@@ -810,7 +844,13 @@ fn validate_check_expectation(rules: &RecipeRules<'_>, check: &mut Check) -> Res
                 !args.iter().any(|arg| arg.contains('\0')),
                 "executable argument contains NUL"
             );
-            validate_command("executable", *timeout_seconds, env, pass_env)?;
+            validate_command(
+                rules.private_daemon,
+                "executable",
+                *timeout_seconds,
+                env,
+                pass_env,
+            )?;
             validate_exit(*expected_exit)?;
         }
         Expectation::Absent { path }
@@ -850,7 +890,27 @@ fn validate_exit(status: i32) -> Result<()> {
     );
     Ok(())
 }
+/// Docker contexts override DOCKER_HOST. Never redirect a private guest via
+/// a command's public environment or a value forwarded from the controller.
+pub(crate) fn validate_daemon_env(
+    env: &std::collections::BTreeMap<String, String>,
+    pass: &[String],
+) -> Result<()> {
+    ensure!(
+        !env.contains_key("DOCKER_CONTEXT")
+            && env
+                .get("DOCKER_HOST")
+                .is_none_or(|host| host == GUEST_DOCKER_HOST)
+            && !pass
+                .iter()
+                .any(|key| matches!(key.as_str(), "DOCKER_HOST" | "DOCKER_CONTEXT")),
+        "DOCKER_HOST and DOCKER_CONTEXT cannot override the private Docker daemon"
+    );
+    Ok(())
+}
+
 fn validate_command(
+    private_daemon: bool,
     script: &str,
     timeout: u64,
     env: &std::collections::BTreeMap<String, String>,
@@ -864,6 +924,9 @@ fn validate_command(
         (1..=MAX_TIMEOUT_SECONDS).contains(&timeout),
         "timeout must be between 1 and {MAX_TIMEOUT_SECONDS} seconds"
     );
+    if private_daemon {
+        validate_daemon_env(env, pass)?;
+    }
     let mut seen = BTreeSet::new();
     for name in env.keys().chain(pass) {
         ensure!(valid_env_name(name), "invalid environment name {name}");

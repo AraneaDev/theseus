@@ -154,6 +154,20 @@ pub(crate) struct InspectArtifacts {
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub(crate) struct InspectDaemon {
+    pub image: TextPreview,
+    pub load: Vec<ShortPreview>,
+    pub share: Vec<ShortPreview>,
+}
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct InspectRequirement {
+    pub id: String,
+    pub script: Preview<64>,
+    pub timeout_seconds: u64,
+}
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct OverviewData {
     pub kind: OverviewKind,
     pub recipe_path: String,
@@ -165,6 +179,10 @@ pub(crate) struct OverviewData {
     pub profiles: Vec<ProfileName>,
     pub scenarios: Vec<ScenarioKind>,
     pub artifacts: InspectArtifacts,
+    pub requires_privileged_daemon: bool,
+    #[serde(deserialize_with = "required_nullable")]
+    pub docker: Option<Box<InspectDaemon>>,
+    pub requires: Vec<InspectRequirement>,
     pub lifetime: Lifetime,
     pub max_run_seconds: UInt,
 }

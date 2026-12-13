@@ -17,6 +17,8 @@ use theseus::{
 /// Records the order in which the engine asks for owned resources.
 #[derive(Default)]
 struct Boundary {
+    daemon_missing: bool,
+    daemon_creation_fails: bool,
     guest_creation_fails: bool,
     daemon_removal_fails: bool,
     events: Vec<String>,
@@ -56,7 +58,10 @@ impl Environment for Boundary {
             return Ok(None);
         }
         self.events.push(format!("create daemon {scenario}"));
-        Ok(Some(Self::resource("daemon", run, scenario)))
+        if self.daemon_creation_fails {
+            anyhow::bail!("private Docker daemon creation refused");
+        }
+        Ok((!self.daemon_missing).then(|| Self::resource("daemon", run, scenario)))
     }
     fn create(&mut self, run: &str, scenario: &str, _: &ValidatedRecipe) -> Result<OwnedResource> {
         if self.guest_creation_fails {
@@ -361,7 +366,10 @@ fn the_docker_block_parses_with_defaults_and_validates() {
         ("['/']", "sharing the entire filesystem is forbidden"),
         ("['/proc/x']", "unsupported docker.share path"),
         ("['/inputs']", "unsupported docker.share path"),
-        ("['/a','/a/b']", "overlapping docker.share paths"),
+        (
+            "['/workspace/a','/workspace/a/b']",
+            "overlapping docker.share paths",
+        ),
         ("['relative']", ""),
     ] {
         let text = error(SCHEMA_10, &format!("[docker]\nimage='d'\nshare={share}\n"));
@@ -496,4 +504,202 @@ fn compare_without_opt_in_refuses_a_docker_variant_before_any_variant_runs() {
     );
     assert!(stderr.contains("daemon"), "{stderr}");
     assert!(!temp.path().join(".theseus-comparisons").exists());
+}
+
+fn compare_with_sidecar(
+    boundary: &mut Boundary,
+) -> (tempfile::TempDir, theseus::comparison::ComparisonResult) {
+    use theseus::comparison::{self, SuiteRunOptions};
+    let (temp, _) = parse(SCHEMA_10, DOCKER).unwrap();
+    let root = temp.path();
+    std::fs::write(root.join("plain.toml"), source(SCHEMA_10, "")).unwrap();
+    let path = root.join("suite.toml");
+    std::fs::write(
+        &path,
+        r#"
+schema_version=1
+name='sidecars'
+baseline='private'
+profiles=['user']
+scenarios=['clean','upgrade']
+stages=['configured']
+[[variants]]
+id='private'
+recipe='theseus.toml'
+[[variants]]
+id='plain'
+recipe='plain.toml'
+[[scopes]]
+id='home'
+profile='user'
+path='/home/theseus'
+"#,
+    )
+    .unwrap();
+    let result = comparison::run_with(
+        &comparison::load(&path).unwrap(),
+        SuiteRunOptions {
+            output_root: root.join("results"),
+            pull: false,
+            allow_privileged_daemon: true,
+        },
+        CancellationToken::default(),
+        boundary,
+        |_| {},
+    )
+    .unwrap();
+    (temp, result)
+}
+
+#[test]
+fn comparison_owns_a_fresh_daemon_per_selected_scenario_only() {
+    let mut boundary = Boundary::default();
+    let (_temp, result) = compare_with_sidecar(&mut boundary);
+    assert_eq!(
+        boundary.events,
+        [
+            "create daemon user-clean",
+            "create guest user-clean",
+            "remove guest user-clean",
+            "remove daemon user-clean",
+            "create daemon user-upgrade",
+            "create guest user-upgrade",
+            "remove guest user-upgrade",
+            "remove daemon user-upgrade",
+            "create guest user-clean",
+            "remove guest user-clean",
+            "create guest user-upgrade",
+            "remove guest user-upgrade",
+        ]
+    );
+    assert_eq!(result.report.outcome, RunOutcome::Passed);
+    assert_eq!(result.report.sources.len(), 2);
+    for (source, count) in result.report.sources.iter().zip([4, 2]) {
+        let path = result
+            .report_path
+            .parent()
+            .unwrap()
+            .join(source.report_path.as_ref().unwrap());
+        let journal = theseus::report::load_journal(path.parent().unwrap()).unwrap();
+        assert_eq!(journal.resources.len(), count);
+        assert!(journal.resources.iter().all(|r| r.removed));
+    }
+}
+
+#[test]
+fn comparison_cannot_run_a_guest_when_the_requested_daemon_is_unavailable() {
+    for missing in [true, false] {
+        let mut boundary = Boundary {
+            daemon_missing: missing,
+            daemon_creation_fails: !missing,
+            ..Default::default()
+        };
+        let (_temp, result) = compare_with_sidecar(&mut boundary);
+        assert_eq!(result.report.outcome, RunOutcome::Incomplete);
+        assert!(
+            result.report.sources[0]
+                .error
+                .as_ref()
+                .unwrap()
+                .contains("private Docker daemon")
+        );
+        assert!(
+            boundary
+                .events
+                .iter()
+                .all(|event| event.starts_with("create daemon"))
+        );
+    }
+}
+
+#[test]
+fn comparison_removes_the_daemon_even_if_guest_creation_fails() {
+    let mut boundary = Boundary {
+        guest_creation_fails: true,
+        ..Default::default()
+    };
+    let (_temp, result) = compare_with_sidecar(&mut boundary);
+    assert_eq!(result.report.outcome, RunOutcome::Incomplete);
+    assert_eq!(
+        boundary.events,
+        [
+            "create daemon user-clean",
+            "remove daemon user-clean",
+            "create daemon user-upgrade",
+            "remove daemon user-upgrade",
+        ]
+    );
+}
+
+#[test]
+fn private_daemon_selection_cannot_be_redirected_by_recipe_environment() {
+    let (temp, _) = parse(SCHEMA_10, DOCKER).unwrap();
+    let path = temp.path().join("theseus.toml");
+    let original = source(SCHEMA_10, DOCKER);
+    for setting in [
+        "env={DOCKER_HOST='other'}",
+        "env={DOCKER_CONTEXT='other'}",
+        "pass_env=['DOCKER_HOST']",
+        "pass_env=['DOCKER_CONTEXT']",
+    ] {
+        for step in [
+            "install_base",
+            "upgrade",
+            "configure",
+            "exercise",
+            "uninstall",
+        ] {
+            let header = format!("[profiles.user.steps.{step}]");
+            std::fs::write(
+                &path,
+                original.replace(&header, &format!("{header}\n{setting}")),
+            )
+            .unwrap();
+            let error = load(&path).unwrap_err();
+            assert!(format!("{error:#}").contains("private Docker daemon"));
+        }
+    }
+    for table in [
+        "[[requires]]\nid='probe'",
+        "[[profiles.user.checks]]\nid='check'\ncheckpoint='configured'\nkind='command'\nexpected_exit=0",
+    ] {
+        let text = format!("{original}\n{table}\nscript='true'\nenv={{DOCKER_HOST='other'}}\n");
+        std::fs::write(&path, &text).unwrap();
+        assert!(format!("{:#}", load(&path).unwrap_err()).contains("private Docker daemon"));
+        std::fs::write(&path, text.replace(DOCKER, "")).unwrap();
+        load(&path).unwrap();
+    }
+}
+
+#[test]
+fn shared_volumes_are_only_canonical_paths_in_the_disposable_guest_trees() {
+    // All values are inert recipe text. No paths are opened or mounted.
+    for path in [
+        "/workspace",
+        "/workspace/project/data",
+        "/home/theseus",
+        "/home/theseus/.local/share",
+    ] {
+        let config = format!("{DOCKER}share=['{path}']\n");
+        let (_temp, recipe) = parse(SCHEMA_10, &config).unwrap();
+        assert_eq!(recipe.recipe.docker.unwrap().share, [path]);
+    }
+    for path in [
+        "/unrelated",
+        "/workspace-neighbor",
+        "/home/theseus-other",
+        "/workspace/../other",
+        "/workspace/./data",
+        "/workspace//data",
+        "//workspace",
+        "/workspace/source:/workspace/target",
+        "/workspace/source:/workspace/target:ro",
+        "/home/theseus/data:option",
+        "/workspace/data\\other",
+        "/workspace/data\tother",
+        "C:/workspace",
+    ] {
+        let config = format!("{DOCKER}share=['{path}']\n");
+        assert!(parse(SCHEMA_10, &config).is_err(), "{path:?}");
+    }
 }

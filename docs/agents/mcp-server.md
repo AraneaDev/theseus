@@ -44,6 +44,15 @@ container exists, so an agent cannot get a privileged daemon by writing a
 recipe. `recipe_inspect` reads such recipes either way. Leave the flag off
 unless every recipe under the project root is one you would run as root.
 
+For container recipes, the `recipe_inspect` overview includes
+`requires_privileged_daemon`, `docker` and `requires`. Check the privilege flag
+even when the schema is 10, since a private daemon is optional. The `docker`
+field is null or contains previews of the daemon image, loaded images and
+shared paths. Each prerequisite includes its ID, timeout in seconds and a
+64-byte script preview. Check truncation flags and review the original recipe
+before granting privileges. Environment values are omitted from this view.
+Scripts can contain sensitive literals.
+
 Startup may create the output root. Inspection, discovery, listing,
 status and evidence reads never prepare Docker, pull an image or execute a
 recipe.

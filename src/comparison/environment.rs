@@ -54,6 +54,15 @@ impl<E: Environment> Environment for TrackedEnvironment<'_, E> {
         let result = self.inner.prepare(recipe, pull, cancel);
         self.record("prepare", result)
     }
+    fn create_companion(
+        &mut self,
+        run: &str,
+        scenario: &str,
+        recipe: &ValidatedRecipe,
+    ) -> Result<Option<OwnedResource>> {
+        let result = self.inner.create_companion(run, scenario, recipe);
+        self.record("create companion", result)
+    }
     fn create(
         &mut self,
         run: &str,

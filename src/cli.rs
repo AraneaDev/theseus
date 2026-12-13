@@ -44,11 +44,14 @@ pub enum Action {
         #[arg(long)]
         allow_privileged_daemon: bool,
     },
+    /// Create a starter recipe and empty artifact directories.
     Init,
+    /// Validate a recipe offline.
     Validate {
         #[arg(long, default_value = "theseus.toml")]
         recipe: PathBuf,
     },
+    /// Preview or run a recipe and save lifecycle evidence.
     Run {
         #[arg(long)]
         headless: bool,
@@ -70,6 +73,7 @@ pub enum Action {
         #[arg(long)]
         allow_privileged_daemon: bool,
     },
+    /// Run a suite of recipe variants and save a comparison.
     Compare {
         #[arg(long)]
         suite: PathBuf,
@@ -81,16 +85,19 @@ pub enum Action {
         #[arg(long)]
         allow_privileged_daemon: bool,
     },
+    /// Read a saved comparison.
     Comparison {
         suite_directory: PathBuf,
         #[arg(long)]
         json: bool,
     },
+    /// Read a saved run report.
     Report {
         run_directory: PathBuf,
         #[arg(long)]
         json: bool,
     },
+    /// Recover resources owned by an interrupted run.
     Cleanup {
         run_directory: PathBuf,
         /// Explicit matching launch authority for native recovery only.
@@ -156,7 +163,7 @@ fn execute_inner(
         Some(Action::Init) => {
             init()?;
             println!(
-                "Created theseus.toml; configure its failing placeholder commands before running."
+                "Created theseus.toml and empty theseus-inputs/base and theseus-inputs/target directories. Only place intended guest files there. Replace the failing commands before running."
             );
             Ok(0)
         }
@@ -479,6 +486,8 @@ fn handle_run(
         ScenarioSelection::All => options.scenarios,
     };
     if !headless || preview {
+        // Drafts can omit commands, but cannot select undeclared scenarios or profiles.
+        recipe.validate_membership(&options.profiles, &options.scenarios)?;
         if headless {
             println!(
                 "{}",
@@ -496,8 +505,9 @@ fn handle_run(
     let counts = result.report.counts();
     println!("Report: {}", result.report_path.display());
     println!(
-        "{}: passed={} failed={} review={} incomplete={} skipped={}",
+        "{}: commands={} checks_passed={} checks_failed={} review={} checks_incomplete={} checks_skipped={}",
         result.report.outcome,
+        counts.commands,
         counts.passed_checks,
         counts.failed_checks,
         counts.review_findings,
@@ -567,9 +577,9 @@ fn run_native(
             integration.digest,
             integration.integration_manifest_digest.to_hex(),
             serde_json::to_string_pretty(&integration.recipe.integrations)?,
-            crate::native::view::preview(recipe, launch.as_ref())?
+            crate::native::view::preview_selection(recipe, launch.as_ref(), &options.scenarios)?
         ),
-        _ => crate::native::view::preview(recipe, launch.as_ref())?,
+        _ => crate::native::view::preview_selection(recipe, launch.as_ref(), &options.scenarios)?,
     };
     if !headless {
         let mut app = crate::tui::App::native_preview(preview_text.clone());
@@ -629,7 +639,7 @@ pub fn fixture_saved_native_projection(directory: &Path) -> Result<serde_json::V
 }
 fn init() -> Result<()> {
     let mut text = String::from(
-        "# Replace each command with your installation lifecycle. Every placeholder fails.\n# Artifact '.' is the recipe project; choose actual input directories before running.\nschema_version = 1\nname = \"my-cli\"\nimage = \"ubuntu:24.04\"\nobserve = [\"/home/theseus\", \"/usr/local/bin\"]\n[artifacts]\nbase = \".\"\ntarget = \".\"\n",
+        "# Replace each command with your installation lifecycle. Every placeholder fails.\n# Only put intended guest inputs in the two artifact directories.\nschema_version = 1\nname = \"my-cli\"\nimage = \"ubuntu:24.04\"\nobserve = [\"/home/theseus\", \"/usr/local/bin\"]\n[artifacts]\nbase = \"theseus-inputs/base\"\ntarget = \"theseus-inputs/target\"\n",
     );
     for profile in ["user", "system"] {
         for step in [
@@ -648,8 +658,18 @@ fn init() -> Result<()> {
     let directory = HostDir::open(Path::new("."), RootPolicy::LeafNoFollow)?;
     let name = RelativePath::parse("theseus.toml")?;
     let mut file = directory.create_file(&name)?;
-    file.write_all(text.as_bytes())?;
-    file.sync_all()?;
+    // Refuse to adopt existing inputs, including a symlink or an unrelated project tree.
+    let mut prepare = || -> std::io::Result<()> {
+        let inputs = directory.create_child("theseus-inputs".as_ref())?;
+        inputs.create_child("base".as_ref())?;
+        inputs.create_child("target".as_ref())?;
+        file.write_all(text.as_bytes())?;
+        file.sync_all()
+    };
+    if let Err(error) = prepare() {
+        directory.remove_created_leaf("theseus.toml".as_ref(), &file)?;
+        anyhow::bail!("could not initialize theseus-inputs and theseus.toml: {error}");
+    }
     let mut saved = Vec::new();
     directory
         .open_file(&name)?

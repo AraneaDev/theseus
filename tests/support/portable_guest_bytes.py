@@ -18,13 +18,42 @@ class PortableGuestBytes(unittest.TestCase):
         paths = []
         for tree in [ROOT / 'examples', ROOT / 'tests/fixtures']:
             for path in tree.rglob('*'):
-                if path.is_file() and (path.suffix == '.sh' or path.name in ['sample-cli', 'comparison-cli', 'replay-client']):
+                if path.is_file() and (path.suffix == '.sh' or path.name in ['sample-cli', 'sample-runner', 'comparison-cli', 'replay-client']):
                     paths.append(path.relative_to(ROOT).as_posix())
         self.assertGreater(len(paths), 50)
         for name in paths:
             result = subprocess.run(['git', 'check-attr', 'eol', '--', name], cwd=ROOT, capture_output=True, check=True)
             self.assertTrue(result.stdout.rstrip().endswith(b': eol: lf'), result.stdout)
             self.assertNotIn(b'\r\n', (ROOT / name).read_bytes(), name)
+
+    @unittest.skipUnless(sys.platform.startswith('linux'), 'Linux guest script')
+    def test_sample_runner_uninstall_requires_successful_docker_calls(self):
+        import tomllib
+        example = ROOT / 'examples/docker-sidecar'
+        recipe = tomllib.loads((example / 'theseus.toml').read_text())
+        checks = recipe['profiles']['user']['checks']
+        probe = next(check['script'] for check in checks if check['id'] == 'no-containers-left')
+        with tempfile.TemporaryDirectory() as tmp:
+            # Exclude every real Docker executable from the guest's search path.
+            docker = Path(tmp) / 'docker'
+            docker.write_text('#!/bin/sh\n[ "$*" = "$EXPECTED" ] || exit 98\n'
+                              'printf "%s" "$OUTPUT"\nexit "$STATUS"\n')
+            docker.chmod(0o755)
+            for status, output in [(0, ''), (0, 'worker\n'), (1, ''), (1, 'partial\n')]:
+                with self.subTest(operation='list', status=status, output=output):
+                    env = dict(PATH=tmp, EXPECTED='ps --all --quiet --filter label=sample-runner=1',
+                               STATUS=str(status), OUTPUT=output)
+                    result = subprocess.run(['/bin/sh', '-c', probe], env=env, capture_output=True)
+                    empty = status == 0 and not output
+                    self.assertEqual(result.returncode == 0, empty, result.stderr)
+                    self.assertEqual(result.stdout, b'none\n' if empty else b'')
+            for status in (0, 1):
+                with self.subTest(operation='stop', status=status):
+                    env = dict(PATH=tmp, EXPECTED='rm --force sample-runner-worker',
+                               STATUS=str(status), OUTPUT='')
+                    result = subprocess.run([example / 'target/sample-runner', 'stop'],
+                                            env=env, capture_output=True)
+                    self.assertEqual(result.returncode, status, result.stderr)
 
     def test_both_preparers_import_one_checkout_acquisition_policy(self):
         acquisitions = [runpy.run_path(str(ROOT / 'examples' / kind / 'prepare.py'))['open_client'] for kind in ['plugins', 'mcp']]

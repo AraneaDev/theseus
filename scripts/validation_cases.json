@@ -1,4 +1,7 @@
 {
+  "sidecar": [
+    "real_private_daemon_runs_containers_for_the_guest_and_leaves_nothing"
+  ],
   "docker": {
     "docker_lifecycle": [
       "healthy_fixture_passes_all_four_real_lifecycles",

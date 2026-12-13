@@ -371,6 +371,35 @@ fn definitions() -> BTreeMap<String, Value> {
             ("name", r("TextPreview")),
             ("image", r("TextPreview")),
             ("network", enumeration(&["none", "bridge"])),
+            ("requires_privileged_daemon", json!({"type":"boolean"})),
+            (
+                "docker",
+                nullable(exact(&[
+                    ("image", r("TextPreview")),
+                    (
+                        "load",
+                        array(r("ShortPreview"), crate::recipe::MAX_LOADED_IMAGES as u64)
+                    ),
+                    (
+                        "share",
+                        array(r("ShortPreview"), crate::recipe::MAX_SHARED_PATHS as u64)
+                    ),
+                ]))
+            ),
+            (
+                "requires",
+                array(
+                    exact(&[
+                        ("id", text(64)),
+                        ("script", r("ShortPreview")),
+                        (
+                            "timeout_seconds",
+                            bounded(1, crate::recipe::MAX_TIMEOUT_SECONDS)
+                        ),
+                    ]),
+                    crate::recipe::MAX_REQUIREMENTS as u64
+                )
+            ),
             ("profiles", profile_array.clone()),
             ("scenarios", scenario_array.clone()),
             (

@@ -17,8 +17,7 @@ theseus run --headless         # all four user/system × clean/upgrade entries
 theseus run --headless --profile user --scenario clean
 ```
 
-You can also use `cargo run -- run --headless --recipe
-examples/standalone/theseus.toml` from the repository root. Keep that command on
+You can also use `cargo run --locked --bin theseus -- run --headless --recipe examples/standalone/theseus.toml` from the repository root. Keep that command on
 one line. An absent image fails preflight unless `run --pull` is explicitly
 supplied. Theseus resolves and records the immutable image ID used by the run.
 
@@ -43,8 +42,10 @@ codes](../reference/evidence.md#outcomes-and-exit-codes) and
 ## Create a recipe
 
 Create your own starter with `theseus init`. It refuses to overwrite an existing
-recipe. Replace the failing placeholder commands **and** the `.` artifact paths
-before running it. `theseus validate --recipe PATH` validates without Docker.
+recipe or reuse an existing `theseus-inputs` directory. Put only the files
+intended for the guest in the newly created `theseus-inputs/base` and
+`theseus-inputs/target` directories, then replace the failing placeholder
+commands before running it. `theseus validate --recipe PATH` validates without Docker.
 
 ## Try another lifecycle
 

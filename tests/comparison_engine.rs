@@ -754,3 +754,81 @@ fn ordinary_docker_observe_preserves_incomplete_snapshots_for_transport_errors()
         ObservationStatus::Incomplete { .. }
     ));
 }
+
+#[test]
+fn comparison_routes_every_guest_command_to_its_own_private_daemon() {
+    let (temp, _, mut options) = fixture();
+    let mut recipe = include_str!("fixtures/recipes/v2_clean.toml")
+        .replace("schema_version = 2", "schema_version = 10");
+    recipe.push_str(
+        r#"
+[docker]
+image = "docker:28-dind"
+[[requires]]
+id = "probe"
+script = "true"
+[[profiles.user.checks]]
+id = "check"
+checkpoint = "configured"
+kind = "command"
+script = "true"
+expected_exit = 0
+"#,
+    );
+    fs::write(temp.path().join("recipe.toml"), recipe).unwrap();
+    options.allow_privileged_daemon = true;
+    let suite = comparison::load(&temp.path().join("comparison.toml")).unwrap();
+    let result = comparison::run_with(
+        &suite,
+        options,
+        CancellationToken::default(),
+        &mut docker_transport(temp.path(), "sidecar"),
+        |_| {},
+    )
+    .unwrap();
+    assert_eq!(
+        result.report.outcome,
+        RunOutcome::Passed,
+        "{:?}",
+        result.report
+    );
+    let calls: Vec<Vec<String>> = fs::read_to_string(temp.path().join("docker-calls.jsonl"))
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    let creates: Vec<_> = calls.iter().filter(|args| args[0] == "create").collect();
+    assert_eq!(creates.len(), 4);
+    for (index, pair) in creates.as_chunks::<2>().0.iter().enumerate() {
+        let daemon = format!("{:064x}", 2 * index + 1);
+        let guest = format!("{:064x}", 2 * index + 2);
+        assert!(
+            pair[0]
+                .iter()
+                .any(|arg| arg == "io.theseus.role=docker-daemon")
+        );
+        assert!(
+            pair[1]
+                .windows(2)
+                .any(|p| p[0] == "--network" && p[1] == format!("container:{daemon}"))
+        );
+        assert!(
+            pair[1]
+                .windows(2)
+                .any(|p| p[0] == "--volumes-from" && p[1] == daemon)
+        );
+        let commands: Vec<_> = calls
+            .iter()
+            .filter(|args| args.contains(&guest) && args.iter().any(|s| s == "theseus-command"))
+            .collect();
+        // One prerequisite, four lifecycle commands, and one check per variant.
+        assert_eq!(commands.len(), 6);
+        for args in commands {
+            let hosts: Vec<_> = args
+                .iter()
+                .filter_map(|s| s.strip_prefix("DOCKER_HOST="))
+                .collect();
+            assert_eq!(hosts, [GUEST_DOCKER_HOST]);
+        }
+    }
+}

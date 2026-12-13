@@ -55,7 +55,8 @@ pub(super) fn run(mode: &str, root: &Path, args: &[OsString]) -> io::Result<i32>
     let mode = mode.strip_prefix("comparison-").ok_or_else(invalid)?;
     if !matches!(
         mode,
-        "probe-transport"
+        "sidecar"
+            | "probe-transport"
             | "archive-transport"
             | "archive-io"
             | "command-transport"
@@ -99,14 +100,19 @@ pub(super) fn run(mode: &str, root: &Path, args: &[OsString]) -> io::Result<i32>
                     labels.insert(k.into(), v.into());
                 }
             }
-            state["labels"] = labels.into();
+            let id = state["id"].as_str().ok_or_else(invalid)?.to_owned();
+            state["labels"][id] = labels.into();
             std::fs::write(&state_path, serde_json::to_vec(&state)?)?;
             println!("{}", state["id"].as_str().ok_or_else(invalid)?);
         }
-        "container" if args.get(1).map(String::as_str) == Some("inspect") => println!(
-            "{}",
-            serde_json::json!({"Id":state["id"],"Config":{"Labels":state["labels"]},"State":{"Running":true}})
-        ),
+        "container" if args.get(1).map(String::as_str) == Some("inspect") => {
+            let id = args.last().ok_or_else(invalid)?;
+            let labels = state["labels"].get(id).ok_or_else(invalid)?;
+            println!(
+                "{}",
+                serde_json::json!({"Id":id,"Config":{"Labels":labels},"State":{"Running":true}})
+            );
+        }
         "start" | "rm" => (),
         "cp" => {
             if args.last().map(String::as_str) != Some("-") {
@@ -143,6 +149,9 @@ pub(super) fn run(mode: &str, root: &Path, args: &[OsString]) -> io::Result<i32>
                 output.write_all(&h)?;
             }
             output.write_all(&[0; 1024])?;
+        }
+        "exec" if mode == "sidecar" && args.get(2).is_some_and(|s| s == "docker") => {
+            println!("29.0");
         }
         "exec" => {
             let i = args.iter().position(|a| a == "-c").ok_or_else(invalid)?;

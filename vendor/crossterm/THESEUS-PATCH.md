@@ -5,8 +5,11 @@ commit `1b3240eeccc62b44befa27f7ec81efe5eba6f0e6`. Its SHA-256 is
 `829d955a0bb380ef178a640b91779e3987da38c9aea133b20614cfed8cdea9c6`.
 `THESEUS-PROVENANCE.json` retains all 75 upstream file hashes and separately
 records each modified and added source file. Unmodified upstream files and the
-original license retain their exact bytes. Edited upstream Rust files retain
-CRLF line endings; the added Windows VT decoder uses LF. The Unix Mio patch is
+original license retain their exact bytes. The diagnostic changes in commit
+`026269e` add the non-default `theseus-test-support` feature, bounded event
+tracing and Windows decoder instrumentation. The inventory includes the
+manifest change and the new `src/event/windows_test_trace.rs` file. Hashes
+cover exact bytes, including mixed line endings in edited upstream files. The Unix Mio patch is
 unchanged. Windows event ingestion and the shared VT parser now also have the
 narrow changes documented below.
 

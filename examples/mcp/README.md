@@ -7,8 +7,8 @@ python3 examples/mcp/prepare.py --client /explicit/path/to/claude \
   --client-version '2.1.312 (Claude Code)' --adapter claude-code-2.1.312 \
   --delivery standalone --scope user --scenario upgrade \
   --protocol 2026-07-28 --output /tmp/new-mcp-workspace --image ubuntu:24.04
-cargo run --offline -- --no-animation validate --recipe /tmp/new-mcp-workspace/theseus.toml
-cargo run --offline -- --no-animation run --headless \
+cargo run --locked --offline --bin theseus -- --no-animation validate --recipe /tmp/new-mcp-workspace/theseus.toml
+cargo run --locked --offline --bin theseus -- --no-animation run --headless \
   --recipe /tmp/new-mcp-workspace/theseus.toml --profile user --scenario upgrade
 ```
 
