@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.0.0](https://github.com/AraneaDev/theseus/compare/v1.0.1...v2.0.0) (2026-12-13)
+
+
+### ⚠ BREAKING CHANGES
+
+* Docker shares must stay under /home/theseus or /workspace, and private recipes cannot override the selected daemon. Headless check labels and MCP recipe overviews have changed. Starter recipes use dedicated input directories.
+
+### Features
+
+* isolate Docker comparisons and gate releases on full acceptance ([#41](https://github.com/AraneaDev/theseus/issues/41)) ([0a2a7d8](https://github.com/AraneaDev/theseus/commit/0a2a7d8645cefc9f308db2b54500288bbb97a005))
+
 ## [1.0.1](https://github.com/AraneaDev/theseus/compare/v1.0.0...v1.0.1) (2026-11-17)
 
 
