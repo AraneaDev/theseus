@@ -10,6 +10,14 @@
 
 [![Release](https://img.shields.io/github/v/release/AraneaDev/theseus?label=release&include_prereleases)](https://github.com/AraneaDev/theseus/releases)
 [![CI](https://img.shields.io/github/actions/workflow/status/AraneaDev/theseus/ci.yml?label=CI)](https://github.com/AraneaDev/theseus/actions/workflows/ci.yml)
+[![License](https://img.shields.io/github/license/AraneaDev/theseus?label=license&color=yellow)](./LICENSE)
+[![Language](https://img.shields.io/github/languages/top/AraneaDev/theseus)](https://github.com/AraneaDev/theseus)
+[![Last commit](https://img.shields.io/github/last-commit/AraneaDev/theseus?label=last%20commit)](https://github.com/AraneaDev/theseus/commits/main)
+[![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows-364fc7)](#install)
+[![Conventional Commits](https://img.shields.io/badge/commits-conventional-fe5196?logo=conventionalcommits&logoColor=white)](https://www.conventionalcommits.org/)
+[![MCP Observatory](https://mcpobservatory.com/servers/github:AraneaDev/theseus/badge.svg)](https://mcpobservatory.com/servers/github:AraneaDev/theseus/security)
+[![Status](https://img.shields.io/badge/status-source%20releases-blue)](#install)
+[![Website](https://img.shields.io/badge/website-aranea.dev-0b7285)](https://aranea.dev/tools/theseus)
 
 </div>
 
