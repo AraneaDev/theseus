@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 
 const docs = fileURLToPath(new URL('../../docs/', import.meta.url))
 const repository = 'https://github.com/AraneaDev/theseus'
-const base = '/theseus/'
+const base = '/'
 const logo = 'data:image/svg+xml,' + encodeURIComponent(readFileSync(resolve(docs, 'media/mark.svg'), 'utf8'))
 const excluded = ['superpowers', 'audits']
 
@@ -49,7 +49,7 @@ function repositoryLinks(md) {
   })
 }
 
-const card = 'https://araneadev.github.io/theseus/og-image.png'
+const card = 'https://theseus.aranea.dev/og-image.png'
 const cardAlt = "Theseus — What survives a failed upgrade?"
 
 export default defineConfig({
