@@ -30,7 +30,11 @@ theseus validate
 theseus
 ```
 
-Read the planned commands in the [workbench](./guides/workbench.md). Press **R** only when you are ready to run the example. Follow the [first run](./get-started/first-run.md) to compare the executable version and retained data after each stage.
+![The workbench preview shows the selected profile, scenario, environment and planned steps](./images/tui-preview.svg)
+
+1. Press `p` to choose a profile and `s` to cycle through scenarios. Start with a clean install.
+2. Check the **Will run** line and the environment in the [workbench](./guides/workbench.md). The preview waits for you to press `r` before executing the selection.
+3. Repeat with the upgrade scenario. Follow the [first run](./get-started/first-run.md) to compare the executable version and retained data after each stage.
 
 ## What happens if the upgrade stops midway?
 
