@@ -7,56 +7,69 @@ on:
 permissions:
   contents: read
 jobs:
+  # Only nonempty pull requests confined to the listed docs paths qualify.
+  # Both sides of a rename count. Pushes and release evidence stay unchanged.
   changes:
-    # A pull request that only touches prose skips the native and Docker suites.
-    # The list names what is safe rather than matching every .md file: most
-    # markdown under examples/ and tests/ is fixture input, and a unit test
-    # compiles docs/agents/mcp-server.md in. Pushes to main always run in full,
-    # because their results are the release evidence.
     name: changes
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 15
     outputs:
       docs_only: ${{ steps.classify.outputs.docs_only }}
     steps:
+      - name: Keep full checks outside pull requests
+        if: github.event_name != 'pull_request'
+        run: echo "Full checks requested."
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: ${{ github.event_name == 'pull_request' }}
+        if: github.event_name == 'pull_request'
         with:
           fetch-depth: 2
           persist-credentials: false
-      - name: Classify the changed files
+      - name: Check every path in the proposed merge
         id: classify
-        if: ${{ github.event_name == 'pull_request' }}
+        if: github.event_name == 'pull_request'
         shell: bash
         run: |
-          # HEAD is the merge commit, so its first parent is the base branch.
-          # --no-renames lists both sides of a move out of the source tree.
-          files=$(git diff --name-only --no-renames HEAD^1 HEAD)
-          printf '%s\n' "$files"
-          docs_only=true
-          [[ -n "$files" ]] || docs_only=false
-          while IFS= read -r file; do
+          paths=$(mktemp)
+          trap 'rm -f "$paths"' EXIT
+          git diff --no-ext-diff --no-textconv --name-only --no-renames -z HEAD^1 HEAD > "$paths"
+          [[ -s "$paths" ]] || exit 0
+          while IFS= read -r -d '' file; do
             case "$file" in
-              docs/agents/mcp-server.md) docs_only=false ;;
-              README.md | ROADMAP.md | CHANGELOG.md | docs/*) ;;
-              *) docs_only=false ;;
+              docs/agents/mcp-server.md) exit 0 ;;
+              README.md | ROADMAP.md | docs/*.md | docs/images/* | website/.vitepress/* | website/public/*) ;;
+              *) exit 0 ;;
             esac
-          done <<< "$files"
-          printf 'docs_only=%s\n' "$docs_only" | tee -a "$GITHUB_OUTPUT"
+          done < "$paths"
+          echo "docs_only=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: steps.classify.outputs.docs_only == 'true'
+        with:
+          node-version: '24'
+      - name: Build and verify the documentation
+        if: steps.classify.outputs.docs_only == 'true'
+        run: |
+          npm --prefix website ci --ignore-scripts
+          npm --prefix website run build
+          npm --prefix website run check --if-present
 
   host-package-docs-only:
     # A skipped matrix job never expands its name, so the three required
     # host-package checks would stay pending. This reports them instead.
     name: host-package (${{ matrix.os }})
     needs: changes
-    if: ${{ needs.changes.outputs.docs_only == 'true' }}
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 1
     strategy:
       matrix:
         os: [ubuntu-24.04, macos-15, windows-2025]
     steps:
-      - run: echo "Only documentation changed; the native suite was not run."
+      - name: Require the documentation build
+        env:
+          RESULT: ${{ needs.changes.result }}
+        run: test "$RESULT" = success
 
   host-package:
     name: host-package (${{ matrix.os }})
