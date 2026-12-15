@@ -4,7 +4,8 @@ title: Theseus documentation
 titleTemplate: false
 hero:
   name: Theseus
-  text: "Test an upgrade and roll it back."
+  text: "Can your upgrade roll back?"
+  tagline: "Test an installer in a disposable environment. Compare a clean install with an upgrade and check whether rolling back restores the original data."
   actions:
     - theme: brand
       text: Install
@@ -14,19 +15,28 @@ hero:
       link: /get-started/first-run
 ---
 
-Start with a disposable Linux container. Preview the commands, run the recipe and check what changed at each stage. The report stays available after the container is gone.
+<div class="kn-frame">
+<img src="./images/tui-report.svg" alt="Theseus shows the stages of an interrupted rollback and the selected evidence record.">
+</div>
+<div class="kn-caption">The report links each stage to its recorded evidence. Use it to distinguish a failed check from an interrupted run.</div>
 
-![Theseus report showing the stages of an interrupted rollback and the selected evidence record](./images/tui-report.svg)
+## Preview the standalone example
 
-## Inspect a failed upgrade
+Start at the repository root after [installing Theseus and Docker](./get-started/installation.md).
 
-The [interrupted rollback example](../examples/interrupted-rollback/README.md)
-stops an upgrade after it starts writing data. Compare a rollback that only
-replaces the binary with one that also restores the original records.
+```sh
+cd examples/standalone
+theseus validate
+theseus
+```
 
-- [Use the workbench](./guides/workbench.md) to review the plan before running a command.
-- [Read the evidence](./reference/evidence.md) to check which files, logs and exit codes support the result.
-- [Recover a run](./operate/recovery.md) to review what still needs cleanup.
+Read the planned commands in the [workbench](./guides/workbench.md). Press **R** only when you are ready to run the example. Follow the [first run](./get-started/first-run.md) to compare the executable version and retained data after each stage.
 
-For your own installer, start with the [recipe reference](./reference/recipes.md).
-The [documentation index](./README.md) includes native targets, plugin checks and MCP workflows.
+## What happens if the upgrade stops midway?
+
+The [interrupted rollback example](../examples/interrupted-rollback/README.md) stops after the upgrade starts writing data. Compare a rollback that only replaces the binary with one that also restores the records.
+
+- [Read the evidence](./reference/evidence.md) to match files, logs and exit codes to the result.
+- [Recover a run](./operate/recovery.md) to check which resources still need cleanup.
+- [Write a recipe](./reference/recipes.md) for your own installer.
+- [All Theseus guides](./README.md)
