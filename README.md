@@ -6,7 +6,7 @@
 
 **What survives a failed upgrade?**
 
-[Install](#install) · [Documentation](https://araneadev.github.io/theseus/) · [Tool page](https://aranea.dev/tools/theseus)
+[Install](#install) · [Documentation](https://theseus.aranea.dev/) · [Tool page](https://aranea.dev/tools/theseus)
 
 [![Release](https://img.shields.io/github/v/release/AraneaDev/theseus?label=release&include_prereleases)](https://github.com/AraneaDev/theseus/releases)
 [![CI](https://img.shields.io/github/actions/workflow/status/AraneaDev/theseus/ci.yml?label=CI)](https://github.com/AraneaDev/theseus/actions/workflows/ci.yml)
