@@ -243,8 +243,11 @@ job and the separate sidecar job, including required steps, for this SHA and
 run attempt. Missing, skipped, failed or duplicate results block publication.
 The sidecar job verifies the named test in `scripts/validation_cases.json`
 against Cargo's output. A run with zero matching tests fails.
-The write job creates a new tag directly at the accepted commit, verifies it,
-publishes the source release and updates the PR labels. It never adopts an
+Each native job packages the optimized CLI, extracts the archive, checks the
+version and help output, and validates both bundled rollback recipes. The
+write job checks each archive against its runner's digest before creating
+the tag at the accepted commit. It verifies the tag, publishes the three
+archives and `SHA256SUMS`, and updates the PR labels. It never adopts an
 existing tag or looks up a newer branch tip.
 
 Run `python3 scripts/release_gate_test.py` from the repository root with

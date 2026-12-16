@@ -602,7 +602,7 @@ impl ScmManager {
         {
             return Ok(owner.progress);
         }
-        owner.next_poll = Instant::now() + std::time::Duration::from_millis(25);
+        owner.next_poll = Instant::now() + model::DELETION_POLL_INTERVAL;
         let raw = unsafe {
             OpenServiceW(
                 self.manager_raw()?,

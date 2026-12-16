@@ -18,6 +18,8 @@ NATIVE = (
     "Source-pinned integration and manager manifest (required)",
     "Native manager fixture and exact cases (required)",
     "Optimized native workspace build",
+    "Package and test native download",
+    "Upload tested download",
 )
 UNIX = ("Early Unix resize and key controls (required)",
         "Early Unix CLI and terminal diagnostics (required)")

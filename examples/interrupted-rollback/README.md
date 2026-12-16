@@ -2,7 +2,10 @@
 
 These recipes need only Theseus, Docker and the local `ubuntu:24.04` image.
 All application inputs are included shell scripts; no external application,
-account, credential or downloaded installer is needed. From the repository root:
+account, credential or downloaded installer is needed. With an extracted release,
+start in the directory containing the CLI, skip the Cargo build and use
+`./theseus` (PowerShell: `.\theseus.exe`) instead of `target/release/theseus`.
+From the repository root:
 
 ```sh
 cargo build --release --locked

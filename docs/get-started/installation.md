@@ -1,9 +1,39 @@
 # Installation and controller scope
 
-Run the build commands from the repository root of a source checkout. Theseus
-runs Linux guests through Docker; the controller runs on the native host. Start
-with this page to check prerequisites, then follow [your first
-run](first-run.md).
+## Download the CLI
+
+Choose the archive for your controller and download `SHA256SUMS` from the
+[same GitHub release](https://github.com/AraneaDev/theseus/releases/latest).
+Binary downloads start at 2.1.1. The CLI includes the terminal UI. The
+archives also contain both interrupted rollback recipes and their inputs.
+The separate native integration helper and development fixtures require a source build.
+
+| Controller | Archive suffix | Check the downloaded file |
+| --- | --- | --- |
+| Linux x64 (Ubuntu 24.04) | `x86_64-unknown-linux-gnu.tar.gz` | `sha256sum FILE` |
+| macOS 15 Apple silicon | `aarch64-apple-darwin.tar.gz` | `shasum -a 256 FILE` |
+| Windows x64 (Server 2025) | `x86_64-pc-windows-msvc.zip` | `Get-FileHash FILE -Algorithm SHA256` |
+
+Replace `FILE` with the archive path. Compare the digest with the matching
+line in `SHA256SUMS` before extracting. The Windows and macOS binaries are
+not signed by Aranea. Follow your system's software policy.
+
+Open the extracted directory and check that the version matches the release.
+In PowerShell use `.\theseus.exe` instead of `./theseus`.
+
+```sh
+./theseus --version
+./theseus validate --recipe examples/interrupted-rollback/restore-data.toml
+```
+
+Keep each version in its own directory. To upgrade or roll back, change which
+directory you use or put on your PATH. Before removing a directory, finish
+active runs, clean up Docker resources and save your recipes and run evidence.
+Theseus runs Linux guests through Docker. See [your first run](first-run.md).
+
+## Build from source
+
+Run these commands at the root of the source checkout.
 
 Theseus targets native Linux, macOS and Windows controllers with a current
 stable Rust toolchain:
