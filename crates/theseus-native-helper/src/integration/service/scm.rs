@@ -138,10 +138,12 @@ impl ServiceRuntime {
         if let Some(owner) = &mut self.deletion {
             let progress = classify(
                 F::DeletionProgress,
-                self.manager
-                    .as_mut()
-                    .unwrap()
-                    .poll_deletion(owner, deadline, cancel),
+                host::settle_deletion(deadline, || {
+                    self.manager
+                        .as_mut()
+                        .unwrap()
+                        .poll_deletion(owner, deadline, cancel)
+                }),
             )?;
             let (present, complete) = match progress {
                 host::DeletionProgress::Complete => (false, true),

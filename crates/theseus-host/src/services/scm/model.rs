@@ -222,6 +222,30 @@ pub enum DeletionProgress {
     SameNamePresent,
     Unknown(u32),
 }
+pub(super) const DELETION_POLL_INTERVAL: Duration = Duration::from_millis(25);
+
+/// After closing the original handle, SCM can briefly retain the marked record.
+/// Retry only that observation. Keep a pending result if the inspection budget
+/// cannot fit another poll. The native poll checks cancellation and the deadline.
+pub fn settle_deletion(
+    deadline: Instant,
+    mut poll: impl FnMut() -> io::Result<DeletionProgress>,
+) -> io::Result<DeletionProgress> {
+    let end = deadline.min(Instant::now() + Duration::from_secs(1));
+    loop {
+        let progress = poll()?;
+        if progress != DeletionProgress::Pending
+            || end.saturating_duration_since(Instant::now()) <= DELETION_POLL_INTERVAL
+        {
+            return Ok(progress);
+        }
+        std::thread::sleep(DELETION_POLL_INTERVAL);
+        if Instant::now() >= end {
+            return Ok(DeletionProgress::Pending);
+        }
+    }
+}
+
 pub fn normalize_deletion(
     stopped_original: bool,
     original_closed: bool,
@@ -683,6 +707,37 @@ mod tests {
         assert_eq!(stopped.win32_exit_code, 1066);
         assert_eq!(stopped.service_specific_exit_code, 77);
     }
+    #[test]
+    fn only_pending_deletion_is_retried() {
+        for terminal in [
+            DeletionProgress::Complete,
+            DeletionProgress::SameNamePresent,
+            DeletionProgress::Unknown(5),
+        ] {
+            let mut replies = [DeletionProgress::Pending, terminal].into_iter();
+            let result = settle_deletion(Instant::now() + Duration::from_secs(2), || {
+                Ok(replies.next().unwrap())
+            });
+            assert_eq!(result.unwrap(), terminal);
+        }
+    }
+
+    #[test]
+    fn pending_deletion_never_implies_absence_or_hides_cancellation() {
+        let result = settle_deletion(Instant::now(), || Ok(DeletionProgress::Pending));
+        assert_eq!(result.unwrap(), DeletionProgress::Pending);
+        let mut calls = 0;
+        let result = settle_deletion(Instant::now() + Duration::from_secs(2), || {
+            calls += 1;
+            if calls == 1 {
+                Ok(DeletionProgress::Pending)
+            } else {
+                Err(io::ErrorKind::Interrupted.into())
+            }
+        });
+        assert_eq!(result.unwrap_err().kind(), io::ErrorKind::Interrupted);
+    }
+
     #[test]
     fn deletion_needs_stopped_original_handle_closure_and_exact_absence() {
         assert_eq!(
