@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.1.1](https://github.com/AraneaDev/theseus/compare/v2.1.0...v2.1.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* wait for pending Windows service removal and ship tested CLI archives ([#51](https://github.com/AraneaDev/theseus/issues/51)) ([90fe0a4](https://github.com/AraneaDev/theseus/commit/90fe0a4d6898d6e412f34745ab9d492fa7651c04))
+
 ## [2.1.0](https://github.com/AraneaDev/theseus/compare/v2.0.1...v2.1.0) (2026-12-13)
 
 
