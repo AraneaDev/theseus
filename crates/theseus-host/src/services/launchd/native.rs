@@ -5,7 +5,14 @@ use super::{
     parser::normalize_print,
 };
 use crate::fs::{FileFingerprint, HostDir, RootPolicy, fingerprint};
-use std::{fs::File, io, marker::PhantomData, rc::Rc, sync::atomic::AtomicBool, time::Instant};
+use std::{
+    fs::File,
+    io,
+    marker::PhantomData,
+    rc::Rc,
+    sync::atomic::AtomicBool,
+    time::{Duration, Instant},
+};
 /// Exact terminal status of the retained native launchctl process.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CommandCompletion {
@@ -284,6 +291,25 @@ impl LaunchdManager {
         cancel: &AtomicBool,
         allow_sut_removal: bool,
     ) -> io::Result<ServiceObservation> {
+        let first = self.finish_inspect(deadline, cancel, allow_sut_removal)?;
+        let limit = deadline.min(Instant::now() + START_LIMIT);
+        let (observed, starting) = settle(first, limit, cancel, || {
+            self.dispatch(LaunchctlCommand::Inspect, None)?;
+            self.finish_inspect(deadline, cancel, allow_sut_removal)
+        })?;
+        if starting {
+            self.revoked = true;
+        }
+        Ok(observed)
+    }
+    /// Finish the retained read command. True means the job is still starting:
+    /// its facts are unknown for now, which does not yet revoke the context.
+    fn finish_inspect(
+        &mut self,
+        deadline: Instant,
+        cancel: &AtomicBool,
+        allow_sut_removal: bool,
+    ) -> io::Result<(ServiceObservation, bool)> {
         let pending = self
             .pending
             .as_mut()
@@ -319,19 +345,20 @@ impl LaunchdManager {
             self.revoked = true;
             return Err(invalid("plist changed across original print observation"));
         }
-        if matches!(parsed.registration, Fact::Unknown(_))
+        if (matches!(parsed.registration, Fact::Unknown(_)) && !parsed.starting)
             || (self.qualified && !allow_sut_removal && parsed.registration == Fact::Known(false))
         {
             self.revoked = true;
         }
         let definition_bytes = pending.definition.map(|(_, _, bytes)| bytes);
-        Ok(ServiceObservation {
+        let observed = ServiceObservation {
             registration: parsed.registration,
             definition_present: definition_bytes.is_some(),
             definition_bytes,
             loaded: parsed.loaded,
             evidence: parsed.evidence,
-        })
+        };
+        Ok((observed, parsed.starting))
     }
     /// Only after the helper verifies the original durably accepted SUT install
     /// receipt and provider's pre-reserved exclusive namespace. This never adopts
@@ -573,6 +600,26 @@ impl Drop for LaunchdManager {
         }
     }
 }
+/// launchd normally needs milliseconds from spawning a job to running it.
+const START_LIMIT: Duration = Duration::from_secs(5);
+const START_PAUSE: Duration = Duration::from_millis(50);
+/// Observe again while launchd is still starting the job, until `limit`. The
+/// last observation counts, settled or not.
+fn settle<T>(
+    first: (T, bool),
+    limit: Instant,
+    cancel: &AtomicBool,
+    mut again: impl FnMut() -> io::Result<(T, bool)>,
+) -> io::Result<(T, bool)> {
+    let mut observed = first;
+    while observed.1 && Instant::now() < limit {
+        std::thread::sleep(START_PAUSE);
+        // Reports a cancellation; the limit itself is no failure.
+        remaining(Instant::now() + START_PAUSE, cancel)?;
+        observed = again()?;
+    }
+    Ok(observed)
+}
 fn check_loaded(
     authority: &LaunchdAuthority,
     loaded: &Fact<LoadedService>,
@@ -667,6 +714,40 @@ fn verify_platform(_authority: &LaunchdAuthority) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn launchd_starting_job_is_observed_again_until_it_settles_or_time_is_up() {
+        let cancel = AtomicBool::new(false);
+        let soon = || Instant::now() + Duration::from_secs(5);
+        let mut asked = 0;
+        let settled = settle((0, true), soon(), &cancel, || {
+            asked += 1;
+            Ok((asked, asked < 3))
+        });
+        assert_eq!(settled.unwrap(), (3, false));
+
+        // A settled observation is never replaced.
+        let settled = settle((7, false), soon(), &cancel, || panic!("asked again"));
+        assert_eq!(settled.unwrap(), (7, false));
+
+        // A job that never starts stays unsettled, within the limit.
+        let began = Instant::now();
+        let limit = began + Duration::from_millis(200);
+        let mut asked = 0;
+        let settled = settle((0, true), limit, &cancel, || {
+            asked += 1;
+            Ok((asked, true))
+        });
+        assert_eq!(settled.unwrap(), (asked, true));
+        assert!(asked > 0);
+        assert!(began.elapsed() < Duration::from_secs(2));
+
+        // A failed or cancelled query is reported as such.
+        let failed = settle((0, true), soon(), &cancel, || Err(invalid("query")));
+        assert_eq!(failed.unwrap_err().to_string(), "query");
+        cancel.store(true, std::sync::atomic::Ordering::Release);
+        let stopped = settle((0, true), soon(), &cancel, || panic!("asked again"));
+        assert_eq!(stopped.unwrap_err().kind(), io::ErrorKind::Interrupted);
+    }
     #[test]
     fn launchd_wrong_domain_origin_or_unknown_loaded_facts_cannot_qualify_controls() {
         let authority = super::super::model::tests::authority();
