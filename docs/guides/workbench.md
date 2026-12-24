@@ -9,15 +9,18 @@ server](../agents/mcp-server.md).
 Launch with `theseus` or `theseus run --recipe PATH` to inspect commands and
 public environment before execution. In preview, `p` cycles available profiles
 and `s` cycles the recipe’s declared scenarios and all; `r` starts the displayed
-selection. The preview marks the current selection in brackets and states it
-on a `Will run:` line, and groups the fixed runtime identity, home, XDG and
-`PATH` values under an `Environment` heading. Arrows or `j/k` and Page Up/Down
+selection. From 140 columns the preview puts the steps and checks in the middle,
+the selection (`Will run`, in brackets) and the container on the left, and the
+fixed runtime identity, home, XDG and `PATH` values (`Environment`) with the
+observed paths on the right. When the terminal is narrower, or too low to show a
+side panel whole, the same facts are one scrolling column with a `Will run:`
+line on top. Arrows or `j/k` and Page Up/Down
 scroll the preview. Preview never executes automatically. A comparison suite
 preview (`theseus compare --suite PATH`) lists its Selection, Stages, Scopes and
 Variants (the baseline is marked) and states how many lifecycle runs and
 comparison cells the declared suite implies, computed from the manifest alone.
 
-![Recipe preview: bracketed profile and scenario selection, a Will run line, the Environment group and the declared steps](../images/tui-preview.svg)
+![Recipe preview: the bracketed profile and scenario selection, the container, the declared steps and checks, the environment and the observed paths](../images/tui-preview.svg)
 
 ![Comparison suite preview: Will run line with lifecycle runs and compared cells, then Selection, Stages, Scopes and Variants with the baseline marked](../images/tui-comparison.svg)
 
@@ -31,16 +34,27 @@ and the `/` filter draft, `?` is ordinary text.
 ![Key help overlay over a saved report, grouping bindings as Navigate, Evidence, Logs and Run control](../images/tui-help.svg)
 
 The workbench uses the Knossos palette shared with Nekyia and Phrourion.
-When `COLORTERM` is `truecolor` or `24bit`, mint highlights headings and keys,
-lavender marks labels and counts, and a dark green bar marks the selected row.
-Other terminals use ANSI colours and keep the terminal background. Set
-[`NO_COLOR`](https://no-color.org) to any non-empty value before startup to
-disable colours. The `>` marker, bold text, reverse video and focus borders
-still identify selections, matches and focus.
+When `COLORTERM` is `truecolor` or `24bit`, every panel is a filled block
+without borders. Mint marks keys and the active tab, lavender marks headings,
+and the selected row has a dark green background with a bar at its left edge.
+The bar is mint in the focused list and grey in the others.
+Other terminals use ANSI colours, keep the terminal background and separate the
+panels with a line grid. Set [`NO_COLOR`](https://no-color.org) to any non-empty
+value before startup to get that grid without colours. There the `>` marker,
+bold text, reverse video and the `▶` in front of a heading identify selections,
+matches and focus.
+
+Three layouts follow the width of the terminal:
+
+| Columns | Saved or live report |
+| --- | --- |
+| 140 or more | Scenarios and stages, evidence, and a column with the run and its check counts |
+| 85 to 139 | Scenarios and stages beside the evidence; run id and check counts in the header |
+| Fewer than 85 | Scenarios and stages side by side above the evidence |
 
 Scenario, stage and comparison rows start with a status glyph (✓
-passed, ✗ failed, ! review, … incomplete or pending, ▸ running, – skipped), and the focused
-selector is marked `▶` with a heavy border. Evidence tabs show record counts.
+passed, ✗ failed, ! review, … incomplete or pending, ▸ running, – skipped).
+The line grid repeats the status as a word. Evidence tabs show record counts.
 On narrow screens Theseus hides inactive counts first, then shows the tabs
 that fit around the active one. Use the left and right arrows in evidence
 focus to reach the other tabs.
@@ -48,11 +62,11 @@ The scenario/stage column widens to fit the longest visible row when the
 terminal has room, keeping at least 70 columns for evidence. During a run the
 header shows a spinner, the running scenario and stage (from the latest engine
 event while the saved report catches up) and the elapsed time. The scenario and
-stage executing now read `▸ running` in the selectors instead of their
-provisional `incomplete` or `pending` (from the same source as the header), and
-in a comparison run so does the not-yet-compared cell whose variant, scenario
-and stage is executing. Finished rows and saved reports keep their recorded
-words. After the run the header shows the total
+stage executing now show `▸` in the selectors instead of the `…` of their
+provisional `incomplete` or `pending` status (from the same source as the
+header), and in a comparison run so does the not-yet-compared cell whose
+variant, scenario and stage is executing. Finished rows and saved reports keep
+their recorded status. After the run the header shows the total
 duration. Native evidence views use the same header, selector tabs and footer.
 
 ![A live run: the header shows a spinner, the running scenario and stage, and the elapsed time while completed stages fill the selector](../images/tui-live.svg)

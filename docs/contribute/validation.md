@@ -177,15 +177,18 @@ The workbench images in `docs/images/` are generated, not hand-edited. With
 python3 scripts/screenshots.py            # build, then capture all quick scenes
 python3 scripts/screenshots.py --live     # also a live run and its cancellation (needs Docker)
 python3 scripts/screenshots.py --binary target/release/theseus --scenes preview,editor
+python3 scripts/hero_gif.py               # the opening GIF, from a live run (needs Docker, rsvg-convert and ffmpeg)
 ```
 
-Each scene runs the real binary with `--no-animation` in a detached 120×34 tmux
+Each scene runs the real binary with `--no-animation` in a detached 224×58 tmux
 session, from a copy of the example inputs in `<tmp>/theseus-demo`, and converts
-the captured ANSI screen to a self-contained SVG. The script fails if any image
+the captured ANSI screen to a self-contained 1920×1080 SVG. Both scripts fail if any image
 would contain your home directory or user name. The report scenes use the
 git-ignored saved run `examples/interrupted-rollback/.theseus-runs/1793309242520942542-1672854`
-(or `--report-run DIR`); without it they are skipped. Converter tests run
-without tmux: `python3 tests/support/screenshots_test.py`.
+(or `--report-run DIR`). Without it the script records a new run of that example
+in Docker, and skips the scenes if that fails. Converter tests run without tmux:
+`python3 tests/support/screenshots_test.py` and
+`python3 tests/support/hero_gif_test.py`.
 
 ## Commit style and local hooks
 

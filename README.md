@@ -23,7 +23,7 @@
 
 Theseus runs an installer in disposable Linux containers. Save the commands, logs and file checks from each stage so you can review a release after the containers are gone.
 
-![An interrupted rollback and its evidence in the report viewer](docs/images/tui-report.svg)
+![A recorded session: the recipe preview, a live run of four scenarios, then the files one stage left behind](docs/images/hero.gif)
 
 ## Install
 
