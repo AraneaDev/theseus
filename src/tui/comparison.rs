@@ -215,6 +215,11 @@ pub(super) fn render(frame: &mut Frame, app: &App) {
     let main = chrome::frame(frame, header, footer, look);
     if let Some(report) = &view.report {
         let narrow = width < 100;
+        // Three or four panes on top of each other: rows go to content, not to air.
+        let look = chrome::Look {
+            tall: look.tall && main.height >= if narrow { 48 } else { 36 },
+            ..look
+        };
         let (direction, first, second) = if narrow {
             // At minimum terminal height, give the selected Cell detail room
             // even though the cell selector itself cannot fit on screen.
@@ -382,7 +387,7 @@ pub(super) fn render(frame: &mut Frame, app: &App) {
         let title = if super::preview_edit::dirty(app) {
             "ACCEPTED suite preview (draft UNSAVED)"
         } else {
-            "Explicit suite preview — r to start"
+            "Explicit suite preview"
         };
         let body = Paragraph::new(suite_preview(app, view).lines());
         super::render::document(frame, app, main, title, body, look);

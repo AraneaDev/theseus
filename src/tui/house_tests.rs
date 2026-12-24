@@ -54,7 +54,7 @@ fn wide_report_has_a_column_for_the_run_and_its_checks() {
         ] {
             assert!(run.contains(fact), "{fact}\n{run}");
         }
-        assert!(rows(&app, 140, 30).join("\n").contains("CHECKS"));
+        assert!(rows(&app, 150, 30).join("\n").contains("CHECKS"));
         // One column less and the header carries the counts and run id.
         let medium = rows(&app, 139, 30);
         assert_eq!(count(&medium, "CHECKS"), 0);
@@ -74,13 +74,13 @@ fn run_panel_shows_long_values_whole() {
     report.scenarios[2].stages[2].name = format!("{}_end", "long_stage_".repeat(5));
     let app = App::open_saved(report, PathBuf::from("/saved"));
     looks(|_| {
-        let screen = rows(&app, 140, 40);
+        let screen = rows(&app, FULL.0, 40);
         let text = screen.join("\n");
         assert_eq!(count(&screen, "1798115664958422074-3786123"), 1, "{text}");
         // Too long for one line: the end is on the next.
         let side = screen
             .iter()
-            .map(|row| row.chars().skip(103).collect::<String>())
+            .map(|row| row.chars().skip(187).collect::<String>())
             .collect::<Vec<_>>();
         assert_eq!(count(&side, "_end"), 1, "{text}");
     });
@@ -306,4 +306,105 @@ fn help_is_a_raised_panel_with_fills_and_framed_with_lines() {
         assert!(screen.contains("Help — ? or Esc closes"), "{screen}");
         assert_eq!(screen.contains('┏'), !filled, "{screen}");
     });
+}
+
+fn at_scroll_end(mut app: App) -> App {
+    app.help = true;
+    app.help_scroll.set(u16::MAX);
+    app
+}
+
+#[test]
+fn scrolled_help_reaches_its_last_line() {
+    looks(|_| {
+        for (width, height) in [(80, 12), (120, 20), (224, 16)] {
+            let screen = rows(&at_scroll_end(saved()), width, height).join("\n");
+            assert!(screen.contains("↑↓ scroll"), "{screen}");
+            assert!(screen.contains("exit immediately"), "{screen}");
+        }
+    });
+}
+
+#[test]
+fn stacked_comparison_always_shows_the_selected_record() {
+    let results = tempfile::tempdir().unwrap();
+    let app = crate::tui::comparison_tests::report_app(results.path());
+    looks(|_| {
+        for width in [80, 99, 100, 139] {
+            for height in 24..=60 {
+                let screen = rows(&app, width, height);
+                let at = screen.iter().position(|r| r.contains("DETAIL  record"));
+                let at = at.unwrap_or_else(|| panic!("{width}x{height}"));
+                let label = screen.iter().position(|r| r.contains("text bytes"));
+                assert!(
+                    label.is_some_and(|label| label > at + 1),
+                    "{width}x{height}\n{}",
+                    screen.join("\n")
+                );
+            }
+        }
+    });
+}
+
+/// Width of the pane that holds this heading, from its text to the next pane.
+fn detail_width(app: &App, width: u16, height: u16) -> u16 {
+    rows(app, width, height);
+    let hits = app.hits.borrow();
+    hits.scroll.unwrap().width
+}
+
+#[test]
+fn side_column_leaves_the_evidence_readable() {
+    looks(|_| {
+        for name in ["short", "base_installed:after_checks", &"long_".repeat(12)] {
+            let mut report = attention_report();
+            report.scenarios[2].stages[2].name = name.into();
+            let app = App::open_saved(report, PathBuf::from("/saved"));
+            for width in 120..=224 {
+                let detail = detail_width(&app, width, 40);
+                assert!(detail >= 60, "{name} at {width}: {detail}");
+                let screen = rows(&app, width, 40);
+                assert!(
+                    count(&screen, "CHECKS") == 0 || detail >= 64,
+                    "{name} at {width}: {detail}"
+                );
+            }
+            assert_eq!(count(&rows(&app, FULL.0, 40), "CHECKS"), 1, "{name}");
+        }
+    });
+}
+
+#[test]
+fn run_id_and_counts_stay_on_short_wide_terminals() {
+    let mut report = attention_report();
+    report.run_id = "1798115664958422074-3786123".into();
+    let app = App::open_saved(report, PathBuf::from("/saved"));
+    looks(|_| {
+        for height in 14..=58 {
+            let screen = rows(&app, 150, height).join("\n");
+            assert!(screen.contains("1798115664958422074-3786123"), "{screen}");
+            assert!(screen.contains("skipped"), "{height}\n{screen}");
+        }
+    });
+}
+
+#[test]
+fn preview_panels_leave_the_commands_readable() {
+    looks(|_| {
+        let app = recipe_preview();
+        for width in 140..=224 {
+            let panels = rows(&app, width, 58).join("\n").contains("CONTAINER");
+            let steps = app.hits.borrow().scroll.unwrap().width;
+            assert!(!panels || steps >= 70, "{width}: {steps}");
+        }
+    });
+}
+
+#[test]
+fn headings_do_not_name_a_key_in_capitals() {
+    let plan = tempfile::tempdir().unwrap();
+    let app = crate::tui::comparison_tests::preview_app(plan.path());
+    let screen = rows(&app, FULL.0, FULL.1).join("\n");
+    assert!(!screen.contains("R TO START"), "{screen}");
+    assert!(screen.contains("r run"), "{screen}");
 }

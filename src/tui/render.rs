@@ -77,12 +77,13 @@ fn mode(frame: &mut Frame, app: &App) {
     }
     let look = Look::of(frame);
     let columns = frame.area().width;
-    let (screen, status, right) = header(app, columns);
+    let side = app.report.is_some() && side_column(app, columns, look);
+    let (screen, status, right) = header(app, columns, side);
     let header = chrome::header(screen, status, right, columns);
     let footer = theme::footer(&footer_status(app), &hints(app), columns.saturating_sub(1));
     let main = chrome::frame(frame, header, footer, look);
     if app.report.is_some() {
-        report(frame, app, main, columns, look);
+        report(frame, app, main, side, look);
     } else if app.has_started() {
         document(
             frame,
@@ -128,8 +129,18 @@ pub(super) fn document(
     chrome::extend_sunken(frame, rest);
     app.hits.borrow_mut().scroll = Some(area);
 }
+/// Width of the column with the run and its checks.
+const SIDE: u16 = 38;
+/// Whether the run and its checks get that column: only when it fits whole and
+/// leaves the evidence readable. Otherwise the header carries both.
+fn side_column(app: &App, width: u16, look: Look) -> bool {
+    let gaps = if look.filled { 4 } else { 0 };
+    let rest = SIDE + gaps + selector_width(&selector_rows(app), width, look);
+    look.tall && width >= chrome::WIDE && width.saturating_sub(rest) >= chrome::READABLE
+}
 /// The preview in panels. Draws nothing and returns false when a side panel
-/// would cut off part of the recipe; the single column can always scroll.
+/// would cut off part of the recipe or squeeze the commands; the single column
+/// can always scroll.
 fn preview_panels(frame: &mut Frame, app: &App, area: Rect, look: Look) -> bool {
     let Some(panels) = super::preview_doc::panels(app) else {
         return false;
@@ -155,7 +166,7 @@ fn preview_panels(frame: &mut Frame, app: &App, area: Rect, look: Look) -> bool 
         + chrome_rows;
     let below =
         needs(&panels.container, columns[0]).max(needs(&panels.observe, columns[2])) + chrome_rows;
-    if top + below + 1 > area.height {
+    if columns[1].width < chrome::READABLE || top + below + 1 > area.height {
         return false;
     }
     let rows = |column| {
@@ -201,13 +212,12 @@ pub(super) fn top_height(area: Rect, longest: usize, look: Look) -> u16 {
         .min(area.height / 2)
         .max(chrome_rows + 1)
 }
-fn report(frame: &mut Frame, app: &App, area: Rect, width: u16, look: Look) {
+fn report(frame: &mut Frame, app: &App, area: Rect, side: bool, look: Look) {
     let rows = selector_rows(app);
-    let wide = width >= chrome::WIDE;
     let split = |area, direction, constraints: &[Constraint]| {
         chrome::split(area, direction, constraints, look)
     };
-    if width < chrome::NARROW {
+    if area.width < chrome::NARROW {
         // Stacked: both selectors in a strip, then the evidence.
         let strip = look.edges() + 1 + 2;
         let areas = split(
@@ -248,8 +258,8 @@ fn report(frame: &mut Frame, app: &App, area: Rect, width: u16, look: Look) {
         Constraint::Length(selector_width(&rows, area.width, look)),
         Constraint::Min(1),
     ];
-    if wide {
-        constraints.push(Constraint::Length(38));
+    if side {
+        constraints.push(Constraint::Length(SIDE));
     }
     let columns = split(area, Direction::Horizontal, &constraints);
     let records = record_count(app, Pane::new(columns[1], look).inner.width);
@@ -272,7 +282,7 @@ fn report(frame: &mut Frame, app: &App, area: Rect, width: u16, look: Look) {
     chrome::draw(frame, &panes, look);
     selectors(frame, app, [panes[0], panes[1]], rows, look);
     evidence_panes(frame, app, panes[2], panes[3], look);
-    if wide {
+    if side {
         let total = app.report.as_ref().map_or(0, |r| {
             counts(r).iter().map(|(_, count)| count).sum::<usize>()
         });
@@ -329,14 +339,15 @@ pub(super) fn run_panel(app: &App, width: u16) -> Vec<Line<'static>> {
     if let Some(scenario) = app.scenario() {
         lines.extend(long("profile", &scenario.profile.to_string()));
         lines.extend(long("scenario", &scenario.scenario.to_string()));
-        if let Some(stage) = scenario.stages.get(app.stage_index) {
-            lines.extend(long("stage", &stage.name));
-        }
     }
     if let Some(elapsed) = app.run_clock() {
         lines.push(fact("time", Span::raw(clock(elapsed))));
     }
     lines.extend(long("id", &report.run_id));
+    // Last: its name has no fixed length, and the selector shows it as well.
+    if let Some(stage) = app.scenario().and_then(|s| s.stages.get(app.stage_index)) {
+        lines.extend(long("stage", &stage.name));
+    }
     lines
 }
 fn counts(report: &crate::model::RunReport) -> [(&'static str, usize); 5] {
@@ -382,9 +393,9 @@ pub(super) fn checks_panel(app: &App) -> Vec<Line<'static>> {
     lines
 }
 type Header = (&'static str, Vec<Span<'static>>, Vec<Vec<Span<'static>>>);
-/// Screen name, outcome or activity, and what the wide layout shows in its own
-/// column: the counts and the run id.
-fn header(app: &App, width: u16) -> Header {
+/// Screen name, outcome or activity, and the counts and run id unless they
+/// have a side column.
+fn header(app: &App, width: u16, side: bool) -> Header {
     let Some(report) = &app.report else {
         return if app.has_started() {
             let mut status = run_activity(app);
@@ -417,7 +428,7 @@ fn header(app: &App, width: u16) -> Header {
         }
         status
     };
-    let right = if width >= chrome::WIDE {
+    let right = if side {
         let stages = app.scenario().map_or(0, |s| s.stages.len());
         if stages == 0 {
             vec![]

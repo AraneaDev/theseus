@@ -483,7 +483,8 @@ pub(super) fn help(frame: &mut Frame, hints: &[Hint], scroll: &std::cell::Cell<u
         // Same size as the frame it replaces, a shade above the panels.
         Block::new()
             .style(panel_fill().bg(RAISED))
-            .padding(Padding::new(2, 2, 0, 1))
+            // The scroll note takes the bottom row when there is one.
+            .padding(Padding::new(2, 2, 0, u16::from(max == 0)))
     } else {
         Block::bordered()
             .border_type(BorderType::Thick)

@@ -14,8 +14,11 @@ use std::collections::BTreeMap;
 const TALL: u16 = 30;
 /// Below this width the workbench stacks its panes.
 pub(super) const NARROW: u16 = 85;
-/// From this width the run and its checks get a column of their own.
+/// From this width there can be side panels, where they leave `READABLE`.
 pub(super) const WIDE: u16 = 140;
+/// The least width side panels leave to the evidence, or to the commands of a
+/// preview.
+pub(super) const READABLE: u16 = 70;
 
 /// How one frame is dressed. Copied around instead of re-read, so every pane
 /// of a frame agrees.

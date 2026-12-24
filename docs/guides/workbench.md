@@ -8,17 +8,18 @@ server](../agents/mcp-server.md).
 
 Launch with `theseus` or `theseus run --recipe PATH` to inspect commands and
 public environment before execution. In preview, `p` cycles available profiles
-and `s` cycles the recipe’s declared scenarios and all; `r` starts the displayed
-selection. From 140 columns the preview puts the steps and checks in the middle,
-the selection (`Will run`, in brackets) and the container on the left, and the
-fixed runtime identity, home, XDG and `PATH` values (`Environment`) with the
-observed paths on the right. When the terminal is narrower, or too low to show a
-side panel whole, the same facts are one scrolling column with a `Will run:`
-line on top. Arrows or `j/k` and Page Up/Down
-scroll the preview. Preview never executes automatically. A comparison suite
-preview (`theseus compare --suite PATH`) lists its Selection, Stages, Scopes and
-Variants (the baseline is marked) and states how many lifecycle runs and
-comparison cells the declared suite implies, computed from the manifest alone.
+and `s` cycles the recipe’s declared scenarios and all; `r` starts the
+displayed selection. From about 170 columns the preview puts the steps and
+checks in the middle, the selection (`Will run`, in brackets) and the
+container on the left, and the fixed runtime identity, home, XDG and `PATH`
+values (`Environment`) with the observed paths on the right. When the terminal
+is narrower, or too low to show a side panel whole, the same facts are one
+scrolling column with a `Will run:` line on top. Arrows or `j/k` and Page
+Up/Down scroll the preview. Preview never executes automatically. A comparison
+suite preview (`theseus compare --suite PATH`) lists its Selection, Stages,
+Scopes and Variants (the baseline is marked) and states how many lifecycle
+runs and comparison cells the declared suite implies, computed from the
+manifest alone.
 
 ![Recipe preview: the bracketed profile and scenario selection, the container, the declared steps and checks, the environment and the observed paths](../images/tui-preview.svg)
 
@@ -48,8 +49,8 @@ Three layouts follow the width of the terminal:
 
 | Columns | Saved or live report |
 | --- | --- |
-| 140 or more | Scenarios and stages, evidence, and a column with the run and its check counts |
-| 85 to 139 | Scenarios and stages beside the evidence; run id and check counts in the header |
+| 140 or more, from 30 rows | Scenarios and stages, evidence, and a column with the run and its check counts. The column only appears when at least 70 columns remain for evidence |
+| 85 or more | Scenarios and stages beside the evidence; run id and check counts in the header |
 | Fewer than 85 | Scenarios and stages side by side above the evidence |
 
 Scenario, stage and comparison rows start with a status glyph (✓
