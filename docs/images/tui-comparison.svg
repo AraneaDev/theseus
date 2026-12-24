@@ -8,7 +8,7 @@
 <rect x="330" y="450" width="1554" height="18" fill="#191d26"/>
 <rect x="36" y="468" width="1848" height="540" fill="#191d26"/>
 <text y="31.5"><tspan x="27.6" textLength="16.8" class="c0">試</tspan><tspan x="52.8" textLength="58.8" class="c1">theseus</tspan><tspan x="136.8" textLength="8.4" class="c2">▸</tspan><tspan x="153.6" textLength="58.8" class="c3">compare</tspan><tspan x="237.6" textLength="235.2" class="c1">Same comparison-cli: methods</tspan><tspan x="489.6" textLength="109.2" class="c3">baseline copy</tspan><tspan x="1640.4" textLength="252" class="c3">Preview — no commands executed</tspan></text>
-<text y="85.5"><tspan x="61.2" textLength="294" class="c4">EXPLICIT SUITE PREVIEW — R TO START</tspan></text>
+<text y="85.5"><tspan x="61.2" textLength="184.8" class="c4">EXPLICIT SUITE PREVIEW</tspan></text>
 <text y="121.5"><tspan x="61.2" textLength="75.6" class="c5">Will run:</tspan><tspan x="153.6" textLength="462" class="c4">2 variants × 2 profiles × 1 scenario = 4 lifecycle runs</tspan><tspan x="624" textLength="268.8" class="c3">· 12 cells compared against copy</tspan></text>
 <text y="157.5"><tspan x="61.2" textLength="75.6" class="c0">Selection</tspan></text>
 <text y="175.5"><tspan x="78" textLength="75.6" class="c5">Profiles:</tspan><tspan x="170.4" textLength="100.8" class="c6">user, system</tspan></text>
