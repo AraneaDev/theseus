@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.2.1](https://github.com/AraneaDev/theseus/compare/v2.2.0...v2.2.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* **services:** wait for a macOS service that is still starting ([#56](https://github.com/AraneaDev/theseus/issues/56)) ([801956e](https://github.com/AraneaDev/theseus/commit/801956ebc629c468fc7c7bc0c05611eb89978836))
+
 ## [2.2.0](https://github.com/AraneaDev/theseus/compare/v2.1.1...v2.2.0) (2026-12-24)
 
 
