@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.2.0](https://github.com/AraneaDev/theseus/compare/v2.1.1...v2.2.0) (2026-12-24)
+
+
+### Features
+
+* **tui:** lay out the workbench in the house style ([#53](https://github.com/AraneaDev/theseus/issues/53)) ([29bcfe7](https://github.com/AraneaDev/theseus/commit/29bcfe719dfa9f45686c7a321d04855a98e1b5d8))
+
 ## [2.1.1](https://github.com/AraneaDev/theseus/compare/v2.1.0...v2.1.1) (2026-12-16)
 
 
