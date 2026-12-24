@@ -142,6 +142,15 @@ class ReleaseGate(unittest.TestCase):
         self.jobs.append(self.jobs[0])
         self.assertRaises(ValueError, self.check)
 
+    def test_publication_accepts_downloads_from_an_earlier_attempt_of_the_run(self):
+        workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        upload = workflow.split("- name: Upload tested download\n", 1)[1].split("- name:", 1)[0]
+        self.assertIn("name: download-${{ matrix.host }}\n", upload)
+        # A rerun host job replaces its own download, so each host has one.
+        self.assertIn("overwrite: true\n", upload)
+        publish = workflow.split("\n  publish:\n", 1)[1]
+        self.assertIn("pattern: download-*\n", publish)
+
     def test_unrelated_or_unmerged_release(self):
         for change in (dict(merge_commit_sha="old"), dict(merged_at=None), dict(labels=[]),
                        dict(base=dict(ref="other")), dict(head=dict(repo=dict(full_name="fork")))):

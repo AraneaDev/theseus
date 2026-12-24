@@ -257,8 +257,10 @@ Run `python3 scripts/release_gate_test.py` from the repository root with
 Python 3.11 or newer. These offline checks include the workspace versions,
 lockfile entries, latest changelog heading and vendored Crossterm inventory.
 The main push gate runs them before issuing publication outputs. If acceptance
-fails transiently, rerun **all** jobs of that push together. A partial rerun
-cannot supply the required evidence. If an unpublished version needs a source fix,
+fails transiently, rerun the failed jobs of that push. Jobs that passed keep
+their result and their tested download, because every attempt of a run uses the
+same commit. A host job that runs again replaces its own download. If an
+unpublished version needs a source fix,
 retire its pending label and merge the fix through review. While automatic PR
 preparation is paused, prepare a replacement release PR manually on the
 release branch with the pending label and a fresh version across all release
