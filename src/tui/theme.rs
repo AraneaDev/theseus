@@ -55,14 +55,21 @@ pub(super) fn strip_colour(buffer: &mut Buffer) {
 struct Palette {
     mint: Color,
     lavender: Color,
+    warning: Color,
+    quiet: Color,
     selected: Style,
+}
+fn truecolor(colorterm: &str) -> bool {
+    colorterm.eq_ignore_ascii_case("truecolor") || colorterm.eq_ignore_ascii_case("24bit")
 }
 fn palette(colorterm: &str) -> Palette {
     let bold = Style::default().add_modifier(Modifier::BOLD);
-    if colorterm.eq_ignore_ascii_case("truecolor") || colorterm.eq_ignore_ascii_case("24bit") {
+    if truecolor(colorterm) {
         Palette {
             mint: Color::Rgb(59, 255, 158),
             lavender: Color::Rgb(184, 168, 255),
+            warning: Color::Rgb(229, 192, 123),
+            quiet: Color::Rgb(116, 128, 138),
             selected: bold
                 .fg(Color::Rgb(237, 243, 246))
                 .bg(Color::Rgb(22, 53, 45)),
@@ -71,12 +78,37 @@ fn palette(colorterm: &str) -> Palette {
         Palette {
             mint: Color::LightGreen,
             lavender: Color::LightMagenta,
+            warning: Color::Yellow,
+            quiet: Color::DarkGray,
             selected: bold,
         }
     }
 }
-static PALETTE: LazyLock<Palette> =
-    LazyLock::new(|| palette(&std::env::var("COLORTERM").unwrap_or_default()));
+static COLORTERM: LazyLock<String> =
+    LazyLock::new(|| std::env::var("COLORTERM").unwrap_or_default());
+static PALETTE: LazyLock<Palette> = LazyLock::new(|| palette(&COLORTERM));
+/// Whether panes are told apart by their fill. Without the full palette there
+/// is no shade to spare, so there lines do it.
+#[cfg(not(test))]
+pub(super) fn filled() -> bool {
+    truecolor(&COLORTERM) && !no_color()
+}
+#[cfg(test)]
+thread_local! {
+    /// Tests choose the look themselves, whatever terminal runs them.
+    pub(super) static FILLED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+#[cfg(test)]
+pub(super) fn filled() -> bool {
+    FILLED.get()
+}
+/// Panel colours, used only when `filled`. The text colour comes along: the
+/// terminal's own may be dark.
+pub(super) fn panel_fill() -> Style {
+    Style::default()
+        .fg(Color::Rgb(213, 217, 224))
+        .bg(Color::Rgb(25, 29, 38))
+}
 pub(super) fn mint() -> Style {
     tone(PALETTE.mint)
 }
@@ -109,13 +141,13 @@ pub(super) fn status(word: &str) -> (&'static str, Color) {
         "passed" | "succeeded" | "equivalent" | "Equivalent" | "expected_failure"
         | "expected_rejection" => ("✓", PALETTE.mint),
         "failed" | "timed_out" | "error" | "Different" | "different" => ("✗", Color::Red),
-        "review" => ("!", Color::Yellow),
+        "review" => ("!", PALETTE.warning),
         "incomplete" => ("…", PALETTE.lavender),
         "running" => ("▸", PALETTE.mint),
-        "pending" | "Unknown" | "unknown" => ("…", Color::DarkGray),
+        "pending" | "Unknown" | "unknown" => ("…", PALETTE.quiet),
         "cancelled" | "interrupted" => ("⊘", Color::Magenta),
-        "skipped" => ("–", Color::DarkGray),
-        _ => ("·", Color::DarkGray),
+        "skipped" => ("–", PALETTE.quiet),
+        _ => ("·", PALETTE.quiet),
     }
 }
 
@@ -134,7 +166,10 @@ pub(super) fn status_word(word: &str, bold: bool) -> Span<'static> {
 }
 
 pub(super) fn dim() -> Style {
-    tone(Color::DarkGray)
+    tone(PALETTE.quiet)
+}
+pub(super) fn warning() -> Style {
+    tone(PALETTE.warning)
 }
 pub(super) fn accent() -> Style {
     mint().add_modifier(Modifier::BOLD)

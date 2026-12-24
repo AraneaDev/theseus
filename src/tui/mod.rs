@@ -1,6 +1,7 @@
 //! Responsive live and offline evidence UI; one blocking engine runs on a worker.
 mod animation;
 mod app;
+mod chrome;
 mod clipboard;
 mod comparison;
 mod editor;
