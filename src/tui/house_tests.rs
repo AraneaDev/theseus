@@ -408,3 +408,93 @@ fn headings_do_not_name_a_key_in_capitals() {
     assert!(!screen.contains("R TO START"), "{screen}");
     assert!(screen.contains("r run"), "{screen}");
 }
+
+#[test]
+fn filled_focus_shows_on_an_empty_list() {
+    filled(|| {
+        let mut app = App::offline(attention_report(), PathBuf::from("/saved"));
+        app.focus = Focus::Evidence;
+        app.tab = Tab::Logs;
+        app.sync_view();
+        for (width, height) in [FULL, (80, 24)] {
+            let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
+            terminal.draw(|frame| render(frame, &app)).unwrap();
+            let hit = app.hits.borrow().records.unwrap();
+            let cell = &terminal.backend().buffer()[(hit.area.x, hit.area.y)];
+            assert_eq!(cell.symbol(), "▌", "{width}x{height}");
+            assert_eq!(Some(cell.fg), theme::mint().fg);
+        }
+    });
+}
+
+#[test]
+fn filled_rows_name_a_status_that_shares_its_symbol() {
+    filled(|| {
+        let look = chrome::Look::new(ratatui::layout::Rect::new(0, 0, 200, 50), true);
+        let text = |word: &str| {
+            let row = theme::status_rows(&[("name".into(), word.into())], look).remove(0);
+            row.1.to_string()
+        };
+        for word in [
+            "timed_out",
+            "error",
+            "pending",
+            "Unknown",
+            "cancelled",
+            "interrupted",
+        ] {
+            assert_eq!(text(word), format!("name {word}"));
+        }
+        for word in [
+            "passed",
+            "failed",
+            "review",
+            "incomplete",
+            "running",
+            "skipped",
+        ] {
+            assert_eq!(text(word), "name");
+        }
+    });
+}
+
+#[test]
+fn live_header_does_not_present_the_selection_as_progress() {
+    let mut app = App::offline(live_report(), PathBuf::from("/live"));
+    app.active = true;
+    looks(|_| {
+        let top = rows(&app, FULL.0, FULL.1).remove(0);
+        assert!(top.trim_end().ends_with("selected stage 1"), "{top}");
+    });
+}
+
+#[test]
+fn text_never_lands_on_the_line_grid() {
+    let app = saved();
+    for width in [62, 80, 100, 150] {
+        for height in 8..=24 {
+            for row in rows(&app, width, height) {
+                let edge = row.starts_with(['└', '├', '┌']);
+                assert!(
+                    !edge || !row.contains(|c: char| c.is_alphanumeric()),
+                    "{width}x{height} {row}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn save_copy_shows_the_filename_on_very_small_terminals() {
+    looks(|_| {
+        let mut app = editing(recipe_preview(), &[KeyCode::Char('e')]);
+        crate::tui::input(
+            &mut app,
+            KeyEvent::new(KeyCode::Char('s'), KeyModifiers::CONTROL),
+        );
+        for height in 4..=14 {
+            let screen = rows(&app, 60, height).join("\n");
+            assert!(screen.contains("Filename:"), "{height}\n{screen}");
+        }
+    });
+}

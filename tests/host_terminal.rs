@@ -71,3 +71,30 @@ fn terminal_diagnostics_release_pipe_producers_and_preserve_bounded_progress() {
         String::from_utf8_lossy(&output.stderr)
     );
 }
+
+fn python_controls(script: &str) {
+    let output = std::process::Command::new(if cfg!(windows) { "python" } else { "python3" })
+        .arg(script)
+        .env("PYTHONDONTWRITEBYTECODE", "1")
+        .output()
+        .expect("required native Python");
+    assert!(
+        output.status.success(),
+        "{}\n{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+#[test]
+fn pane_parser_reads_only_complete_line_grid_panes() {
+    python_controls("tests/support/pane_test.py");
+}
+
+/// The scripts need tmux, so they are only for Linux and macOS.
+#[cfg(unix)]
+#[test]
+fn docs_image_scripts_convert_and_report_errors() {
+    python_controls("tests/support/screenshots_test.py");
+    python_controls("tests/support/hero_gif_test.py");
+}

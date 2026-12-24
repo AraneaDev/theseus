@@ -129,12 +129,13 @@ def main(argv: Optional[list] = None) -> int:
     tmux = shots.open_tmux(shots.prepare_demo(None))
     try:
         frames = record(tmux, binary)
-    except shots.SceneError as err:
+        tmux.shutdown()
+        encode(frames, args.out)
+    except (shots.SceneError, subprocess.CalledProcessError) as err:
         print('error: %s' % err, file=sys.stderr)
         return 1
     finally:
         tmux.shutdown()
-    encode(frames, args.out)
     print('wrote %s (%d frames, %.1f s, %.1f KB)' % (
         args.out, len(frames), sum(seconds for _, seconds in frames), args.out.stat().st_size / 1024))
     return 0

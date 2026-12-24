@@ -66,14 +66,15 @@ impl Pane {
         let line = u16::from(!look.filled);
         let x = (look.pad + line).min(outer.width / 2);
         let y = (look.edges() / 2).min(outer.height / 2);
+        // Too low for a row between its lines: the lines stay clean.
+        let height = if line == 1 && outer.height < 3 {
+            0
+        } else {
+            outer.height - 2 * y
+        };
         Self {
             outer,
-            inner: Rect::new(
-                outer.x + x,
-                outer.y + y,
-                outer.width - 2 * x,
-                outer.height - 2 * y,
-            ),
+            inner: Rect::new(outer.x + x, outer.y + y, outer.width - 2 * x, height),
         }
     }
     /// The heading's row and the rows left below it.

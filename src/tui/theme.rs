@@ -206,6 +206,12 @@ pub(super) fn rows(
     let mut state = ListState::default().with_selected(Some(selected));
     frame.render_stateful_widget(List::new(items), text, &mut state);
     let at = selected.saturating_sub(state.offset());
+    if look.filled && focused && count == 0 && !area.is_empty() {
+        // No row to select, so only the bar says where the keys go.
+        frame.buffer_mut()[(area.x, area.y)]
+            .set_symbol("▌")
+            .set_style(mint());
+    }
     if look.filled && selected < count && at < area.height.into() {
         let rest = Rect::new(
             text.right(),
@@ -258,18 +264,35 @@ pub(super) fn accent() -> Style {
     mint().add_modifier(Modifier::BOLD)
 }
 
-/// Selector rows led by their status glyph. The status word follows the name
-/// where the glyph has no colour to lean on.
+/// Whether a selector row spells its status out: where the glyph has no colour
+/// to lean on, and for a status that shares its glyph with a more usual one.
+pub(super) fn names_status(word: &str, look: Look) -> bool {
+    !look.filled
+        || !matches!(
+            word,
+            "passed"
+                | "failed"
+                | "review"
+                | "incomplete"
+                | "running"
+                | "skipped"
+                | "Equivalent"
+                | "equivalent"
+                | "Different"
+                | "different"
+        )
+}
+/// Selector rows led by their status glyph.
 pub(super) fn status_rows(
     rows: &[(String, String)],
     look: Look,
 ) -> Vec<(Option<(&'static str, Color)>, Line<'static>)> {
     rows.iter()
         .map(|(name, word)| {
-            let text = if look.filled {
-                name.clone()
-            } else {
+            let text = if names_status(word, look) {
                 format!("{name} {word}")
+            } else {
+                name.clone()
             };
             let text = safe_text(&text.replace(['\n', '\r'], " "));
             (Some(status(word)), Line::raw(text))

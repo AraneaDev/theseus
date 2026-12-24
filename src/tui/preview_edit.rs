@@ -7,7 +7,7 @@ use super::{
 };
 use crate::preview::{DocumentKind, DraftDocument, PreviewSource, ValidatedDocument};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use ratatui::{Frame, text::Line, widgets::Paragraph};
+use ratatui::{Frame, layout::Rect, text::Line, widgets::Paragraph};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Mode {
@@ -374,6 +374,11 @@ pub(super) fn render(frame: &mut Frame, app: &App) -> bool {
         session.editor.draw(frame, area, &source, session.dirty);
         return true;
     }
+    if !editing && area.height < 12 {
+        // Every row goes to the prompt.
+        prompt(frame, area, session, &source);
+        return true;
+    }
     let header = chrome::header("editor", vec![], vec![], area.width);
     let footer = if editing {
         theme::footer("", &super::editor::HINTS, area.width.saturating_sub(1))
@@ -382,12 +387,19 @@ pub(super) fn render(frame: &mut Frame, app: &App) -> bool {
     };
     let pane = Pane::new(chrome::frame(frame, header, footer, look), look);
     chrome::draw(frame, &[pane], look);
-    let area = pane.inner;
-    match session.mode {
-        Mode::Preview => unreachable!(),
-        Mode::Editor => session
+    if editing {
+        session
             .editor
-            .draw_text(frame, area, &source, session.dirty),
+            .draw_text(frame, pane.inner, &source, session.dirty);
+    } else {
+        prompt(frame, pane.inner, session, &source);
+    }
+    true
+}
+/// The Save Copy form or a question about the draft.
+fn prompt(frame: &mut Frame, area: Rect, session: &Session, source: &str) {
+    match session.mode {
+        Mode::Preview | Mode::Editor => {}
         Mode::SaveName => {
             let name = display_safe(&session.name);
             let text = format!(
@@ -397,7 +409,7 @@ pub(super) fn render(frame: &mut Frame, app: &App) -> bool {
                 } else {
                     "unchanged"
                 },
-                display_safe(&super::render::projection(&source, 256)),
+                display_safe(&super::render::projection(source, 256)),
                 name,
                 display_safe(session.editor.diagnostic())
             );
@@ -423,5 +435,4 @@ pub(super) fn render(frame: &mut Frame, app: &App) -> bool {
             );
         }
     }
-    true
 }

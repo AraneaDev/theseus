@@ -8,6 +8,7 @@ import importlib.util
 import pathlib
 import sys
 import unittest
+from unittest import mock
 import xml.etree.ElementTree as ET
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -135,6 +136,24 @@ class PrivacyGuardTest(unittest.TestCase):
         home = os.path.expanduser('~')
         if home not in ('/', '~'):
             self.assertTrue(shots.find_private('path %s/file' % home))
+
+
+class RecordedRunTest(unittest.TestCase):
+    def test_a_recorded_run_reaches_the_demo_and_leaves_nothing_behind(self):
+        used = []
+
+        def record(binary, work):
+            used.append(work)
+            run = work / 'run'
+            run.mkdir()
+            (run / 'report.json').write_text('{}')
+            return run
+
+        with mock.patch.object(shots, 'record_report_run', record), \
+                mock.patch.object(shots, 'prepare_demo', lambda run: (run / 'report.json').read_text()):
+            demo, found = shots.demo_with_report(pathlib.Path('theseus'), None, True)
+        self.assertEqual((demo, found), ('{}', True))
+        self.assertFalse(used[0].exists())
 
 
 if __name__ == '__main__':

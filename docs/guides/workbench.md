@@ -55,7 +55,8 @@ Three layouts follow the width of the terminal:
 
 Scenario, stage and comparison rows start with a status glyph (✓
 passed, ✗ failed, ! review, … incomplete or pending, ▸ running, – skipped).
-The line grid repeats the status as a word. Evidence tabs show record counts.
+The line grid repeats the status as a word. Filled panels only do that for a
+status that shares its symbol with another one, such as `timed_out`. Evidence tabs show record counts.
 On narrow screens Theseus hides inactive counts first, then shows the tabs
 that fit around the active one. Use the left and right arrows in evidence
 focus to reach the other tabs.

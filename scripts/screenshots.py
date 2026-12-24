@@ -764,12 +764,11 @@ def open_tmux(demo: pathlib.Path) -> Tmux:
     return Tmux(demo, conf)
 
 
-def record_report_run(binary: pathlib.Path) -> Optional[pathlib.Path]:
-    """Run the interrupted-rollback example in Docker and return its saved run."""
+def record_report_run(binary: pathlib.Path, work: pathlib.Path) -> Optional[pathlib.Path]:
+    """Run the interrupted-rollback example in Docker, in ``work``, and return its saved run."""
     if shutil.which('docker') is None:
         return None
     print('recording an interrupted-rollback run...', flush=True)
-    work = pathlib.Path(tempfile.mkdtemp(prefix='theseus-shots-'))
     recipe = work / 'interrupted-rollback'
     shutil.copytree(ROOT / 'examples/interrupted-rollback', recipe,
                     ignore=shutil.ignore_patterns('.theseus-runs'))
@@ -780,6 +779,16 @@ def record_report_run(binary: pathlib.Path) -> Optional[pathlib.Path]:
         print('note: that run failed:\n%s' % result.stderr[-1000:], file=sys.stderr)
         return None
     return runs[-1].parent
+
+
+def demo_with_report(binary: pathlib.Path, report_run: Optional[pathlib.Path], wanted: bool) -> tuple:
+    """The demo workspace, and whether it holds a saved run. A wanted run that
+    is not there yet is recorded first; the demo keeps the only copy."""
+    if report_run is not None or not wanted:
+        return prepare_demo(report_run), report_run is not None
+    with tempfile.TemporaryDirectory(prefix='theseus-shots-') as work:
+        report_run = record_report_run(binary, pathlib.Path(work))
+        return prepare_demo(report_run), report_run is not None
 
 
 def run_scene(tmux: Tmux, scene: Scene, binary: pathlib.Path) -> dict:
@@ -862,14 +871,12 @@ def main(argv: Optional[list] = None) -> int:
 
     report_run = args.report_run.resolve() if args.report_run else find_report_run()
     wants_report = any('report' in s.needs for s in selected)
-    if report_run is None and wants_report:
-        report_run = record_report_run(binary)
-    if report_run is None and wants_report:
+    demo, has_report = demo_with_report(binary, report_run, wants_report)
+    if wants_report and not has_report:
         print('note: saved example run %s not found; skipping report scenes '
               '(pass --report-run DIR)' % REPORT_RUN, file=sys.stderr)
         selected = [s for s in selected if 'report' not in s.needs]
 
-    demo = prepare_demo(report_run)
     tmux = open_tmux(demo)
     out_dir = args.out if args.out.is_absolute() else (pathlib.Path.cwd() / args.out)
     out_dir.mkdir(parents=True, exist_ok=True)

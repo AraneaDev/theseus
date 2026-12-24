@@ -229,7 +229,7 @@ fn report(frame: &mut Frame, app: &App, area: Rect, side: bool, look: Look) {
             areas[0],
             Direction::Horizontal,
             &[
-                Constraint::Length(scenario_width(&rows, area.width)),
+                Constraint::Length(scenario_width(&rows, area.width, look)),
                 Constraint::Min(1),
             ],
         );
@@ -433,13 +433,19 @@ fn header(app: &App, width: u16, side: bool) -> Header {
         if stages == 0 {
             vec![]
         } else {
+            // During a run neither number is progress: the list still grows.
+            let (label, total) = if app.active {
+                ("selected stage ", String::new())
+            } else {
+                ("stage ", format!(" of {stages}"))
+            };
             vec![vec![
-                Span::styled("stage ", theme::dim()),
+                Span::styled(label, theme::dim()),
                 Span::styled(
                     (app.stage_index + 1).to_string(),
                     Style::default().add_modifier(Modifier::BOLD),
                 ),
-                Span::styled(format!(" of {stages}"), theme::dim()),
+                Span::styled(total, theme::dim()),
             ]]
         }
     } else {
@@ -654,10 +660,14 @@ pub(super) struct SelectorRows {
     scenarios: Vec<(String, String)>,
     stages: Vec<(String, String)>,
 }
-fn longest(rows: &[(String, String)], words: bool) -> usize {
+fn longest(rows: &[(String, String)], look: Look) -> usize {
     rows.iter()
         .map(|(name, word)| {
-            let word = if words { word.len() + 1 } else { 0 };
+            let word = if theme::names_status(word, look) {
+                word.len() + 1
+            } else {
+                0
+            };
             Span::raw(safe_text(name)).width() + word
         })
         .max()
@@ -666,7 +676,7 @@ fn longest(rows: &[(String, String)], words: bool) -> usize {
 /// Left column wide enough for its longest visible row, kept between 22% and
 /// 45% of the width.
 fn selector_width(rows: &SelectorRows, width: u16, look: Look) -> u16 {
-    let longest = longest(&rows.scenarios, !look.filled).max(longest(&rows.stages, !look.filled));
+    let longest = longest(&rows.scenarios, look).max(longest(&rows.stages, look));
     // Glyph, then padding on both sides, or the marker and both lines.
     let around = if look.filled { 2 } else { 6 } + 2 * usize::from(look.pad);
     let needed = u16::try_from(longest + around).unwrap_or(u16::MAX);
@@ -678,8 +688,8 @@ fn selector_width(rows: &SelectorRows, width: u16, look: Look) -> u16 {
 }
 /// Side by side in the stacked strip: scenarios get what their longest row
 /// needs, within 25%..35%, and stages the rest.
-fn scenario_width(rows: &SelectorRows, width: u16) -> u16 {
-    let needed = u16::try_from(longest(&rows.scenarios, true) + 6).unwrap_or(u16::MAX);
+fn scenario_width(rows: &SelectorRows, width: u16, look: Look) -> u16 {
+    let needed = u16::try_from(longest(&rows.scenarios, look) + 6).unwrap_or(u16::MAX);
     let (low, high) = (width / 4, width * 35 / 100);
     needed.clamp(low, high.max(low))
 }
