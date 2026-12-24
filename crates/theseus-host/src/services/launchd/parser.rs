@@ -11,6 +11,7 @@ pub fn normalize_print(
         evidence.stdout.truncate(OUTPUT_LIMIT);
         evidence.stderr.truncate(OUTPUT_LIMIT);
     }
+    let mut starting = false;
     let result = (|| {
         authority.validate()?;
         let inspect_arguments: Vec<std::ffi::OsString> =
@@ -37,7 +38,7 @@ pub fn normalize_print(
         if !evidence.stderr.is_empty() {
             return Err(invalid("successful print includes unexpected diagnostics"));
         }
-        parse(authority, &evidence.stdout).map(Some)
+        parse(authority, &evidence.stdout, &mut starting).map(Some)
     })();
     let (registration, loaded) = match result {
         Ok(Some(loaded)) => (Fact::Known(true), Fact::Known(loaded)),
@@ -54,6 +55,7 @@ pub fn normalize_print(
         registration,
         loaded,
         evidence,
+        starting,
     }
 }
 fn decimal(s: &str) -> io::Result<u32> {
@@ -66,7 +68,12 @@ fn decimal(s: &str) -> io::Result<u32> {
     }
     s.parse().map_err(|_| invalid("decimal overflow"))
 }
-fn parse(authority: &LaunchdAuthority, bytes: &[u8]) -> io::Result<LoadedService> {
+/// Sets `starting` when only the job's start stands in the way of its facts.
+fn parse(
+    authority: &LaunchdAuthority,
+    bytes: &[u8],
+    starting: &mut bool,
+) -> io::Result<LoadedService> {
     let text = std::str::from_utf8(bytes).map_err(|_| invalid("print is not UTF-8"))?;
     if text.contains('\0') || !text.ends_with("}\n") || text.lines().count() > 512 {
         return Err(invalid("truncated or unbounded print"));
@@ -274,6 +281,10 @@ fn parse(authority: &LaunchdAuthority, bytes: &[u8]) -> io::Result<LoadedService
         "running" => RuntimeState::Running,
         "not running" => RuntimeState::NotRunning,
         "waiting" => RuntimeState::Waiting,
+        "xpcproxy" => {
+            *starting = true;
+            return Err(invalid("job is still starting (launchd state `xpcproxy`)"));
+        }
         // Name the unrecognised launchd token (bounded printable ASCII only) so
         // a transitional state seen in CI is diagnosable from retained evidence.
         other => {
@@ -469,7 +480,8 @@ mod tests {
         a.label = "theseus.ci.36789ed80fc83e1e-00".into();
         a.definition_root = "/private/tmp/th-ci-36789ed80fc83e1e/definitions-0".into();
         a.exclusive_load_roots = vec![a.definition_root.clone()];
-        let loaded = parse(&a, REAL_RUNNING_PRINT.as_bytes()).expect("real running print");
+        let loaded =
+            parse(&a, REAL_RUNNING_PRINT.as_bytes(), &mut false).expect("real running print");
         assert_eq!(loaded.state, RuntimeState::Running);
         assert_eq!(loaded.pid, Fact::Known(38925));
         assert_eq!(loaded.definition.arguments.len(), 6);
@@ -489,13 +501,16 @@ mod tests {
         ] {
             assert!(REAL_RUNNING_PRINT.contains(from), "{from:?}");
             let bad = REAL_RUNNING_PRINT.replacen(from, to, 1);
-            assert!(parse(&a, bad.as_bytes()).is_err(), "{from:?} -> {to:?}");
+            assert!(
+                parse(&a, bad.as_bytes(), &mut false).is_err(),
+                "{from:?} -> {to:?}"
+            );
         }
     }
     #[test]
     fn real_runner_dormant_print_parses_exactly() {
         let a = real_authority();
-        let loaded = parse(&a, REAL_PRINT.as_bytes()).expect("real runner print");
+        let loaded = parse(&a, REAL_PRINT.as_bytes(), &mut false).expect("real runner print");
         assert_eq!(loaded.domain, LaunchdDomain::User(501));
         assert_eq!(
             loaded.origin,
@@ -543,14 +558,17 @@ mod tests {
         ] {
             assert!(REAL_PRINT.contains(from), "{from:?}");
             let bad = REAL_PRINT.replacen(from, to, 1);
-            assert!(parse(&a, bad.as_bytes()).is_err(), "{from:?} -> {to:?}");
+            assert!(
+                parse(&a, bad.as_bytes(), &mut false).is_err(),
+                "{from:?} -> {to:?}"
+            );
         }
         // Bracket form may not also carry a separate asid.
         let both =
             REAL_PRINT.replacen("\tdomain = user/501\n", "\tdomain = user/501 [100011]\n", 1);
-        assert!(parse(&a, both.as_bytes()).is_err());
+        assert!(parse(&a, both.as_bytes(), &mut false).is_err());
         let bracket = both.replacen("\tasid = 100011\n", "", 1);
-        assert!(parse(&a, bracket.as_bytes()).is_ok());
+        assert!(parse(&a, bracket.as_bytes(), &mut false).is_ok());
     }
     #[test]
     fn launchd_model_running_keeps_configuration_runtime_and_readiness_distinct() {
@@ -607,6 +625,23 @@ mod tests {
                 panic!("accepted state {state:?}");
             };
             assert!(reason.contains(named), "{reason}");
+        }
+        let starting = PRINT.replace("\tstate = running", "\tstate = xpcproxy");
+        let result = normalize_print(&authority(), evidence(&starting));
+        assert!(result.starting);
+        assert!(matches!(result.registration, Fact::Unknown(_)));
+        assert!(matches!(result.loaded, Fact::Unknown(ref r) if r.contains("`xpcproxy`")));
+        // Only the state may be unsettled: anything else wrong is refused at once.
+        for text in [
+            PRINT.to_owned(),
+            PRINT.replace("\tstate = running", "\tstate = spawn scheduled"),
+            starting.replace("\tproperties = inferred program", "\tunknown fact = yes"),
+            starting.replace("user/501 [", "gui/501 ["),
+        ] {
+            assert!(
+                !normalize_print(&authority(), evidence(&text)).starting,
+                "{text}"
+            );
         }
         let mut e = evidence(PRINT);
         e.truncated = true;
