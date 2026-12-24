@@ -74,7 +74,7 @@ class Session:
         self.before=termios.tcgetattr(self.slave)
         fcntl.ioctl(self.slave,termios.TIOCSWINSZ,struct.pack('HHHH',54,180,0,0))
         self.screen=Screen(54,180); self.data=bytearray();self.captions=set()
-        environment={**os.environ,'TERM':'xterm-256color'}
+        environment={**os.environ,'TERM':'xterm-256color','COLORTERM':''}
         self.docker_sentinel=root/(name+'-docker-called')
         if read_only:
             bindir=root/(name+'-bin');bindir.mkdir()
@@ -116,7 +116,7 @@ def evidence_navigation(s):
     s.until(lambda:s.has('--json'))
     s.snapshot('json-detail')
     s.key(b'\x1b[H')
-    s.until(lambda:s.has('Detail — record 1 /'))
+    s.until(lambda:s.has('DETAIL  record 1 of'))
     s.until(lambda:s.has('archive vs copy | user | clean | configured'))
     s.snapshot('cell-detail')
     s.key(b'\t')  # restore cell focus for the existing j/k assertions
@@ -140,7 +140,7 @@ def pty_cases():
     s=Session(root,'live',['compare','--suite','methods.toml'])
     try:
         s.until(lambda:s.has('Preview'));assert not (root/'.theseus-comparisons').exists()
-        s.key(b'r');s.until(lambda:s.has('Comparison rows'))
+        s.key(b'r');s.until(lambda:s.has('COMPARISON ROWS'))
         s.key(b'jj');s.until(lambda:s.has('archive vs copy | user | clean | configured'));s.snapshot('selected')
         wait(lambda:bool(list(root.glob('.theseus-comparisons/*/comparison.json'))) and json.loads(next(root.glob('.theseus-comparisons/*/comparison.json')).read_text())['finished'],s.pump,90)
         s.until(lambda:s.has('Equivalent'));evidence_navigation(s);s.key(b'k');s.key(b'\x1b[6~');s.key(b'\x1b[5~');s.snapshot('complete');s.key(b'q');s.finish(0)

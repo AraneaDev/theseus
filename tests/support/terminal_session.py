@@ -128,7 +128,7 @@ class NativeSession:
             self.bridge = subprocess.Popen([str(fixture), 'terminal'], stdin=subprocess.PIPE,
                                            stdout=subprocess.PIPE, stderr=diagnostic)
         startup = dict(program=str(application), args=list(args), cwd=str(pathlib.Path(cwd).resolve()),
-                       environment=dict({'TERM': 'xterm-256color'}, **environment), rows=rows, columns=columns,
+                       environment={'TERM': 'xterm-256color', **environment, 'COLORTERM': ''}, rows=rows, columns=columns,
                        console_profile=console_profile)
         try:
             self._send(startup)

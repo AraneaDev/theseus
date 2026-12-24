@@ -68,6 +68,25 @@ fn wide_report_has_a_column_for_the_run_and_its_checks() {
 }
 
 #[test]
+fn run_panel_shows_long_values_whole() {
+    let mut report = attention_report();
+    report.run_id = "1798115664958422074-3786123".into();
+    report.scenarios[2].stages[2].name = format!("{}_end", "long_stage_".repeat(5));
+    let app = App::open_saved(report, PathBuf::from("/saved"));
+    looks(|_| {
+        let screen = rows(&app, 140, 40);
+        let text = screen.join("\n");
+        assert_eq!(count(&screen, "1798115664958422074-3786123"), 1, "{text}");
+        // Too long for one line: the end is on the next.
+        let side = screen
+            .iter()
+            .map(|row| row.chars().skip(103).collect::<String>())
+            .collect::<Vec<_>>();
+        assert_eq!(count(&side, "_end"), 1, "{text}");
+    });
+}
+
+#[test]
 fn small_terminal_keeps_selection_and_detail() {
     looks(|_| {
         let mut app = saved();

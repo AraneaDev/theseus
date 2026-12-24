@@ -16,6 +16,7 @@ import time
 
 sys.dont_write_bytecode = True
 from docker_absence import require_container_absent
+import pane
 from terminal_screen import TerminalOutput
 
 repo = pathlib.Path(__file__).resolve().parents[2]
@@ -26,7 +27,7 @@ def comparison_visible(output, resized=False):
     footer = b'\n'.join(output.screen.text().splitlines()[-3:])
     return (output.has(b'Comparison: before_reinstall -> reinstalled')
             and (not resized or ((output.screen.rows, output.screen.columns) == (50, 82)
-                                 and output.screen.cells.get((0, 81)) == '┐'
+                                 and pane.complete(output.screen.text().decode().splitlines(), 82)
                                  and b'Tab/Enter' in footer)))
 
 
@@ -39,7 +40,7 @@ def session(root, args, live, saved=None):
     before = termios.tcgetattr(slave)
     fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack('HHHH', 32, 60, 0, 0))
     proc = subprocess.Popen([binary, '--no-animation', *args], cwd=root, stdin=slave, stdout=slave,
-                            stderr=slave, env={**os.environ, 'TERM': 'xterm-256color'})
+                            stderr=slave, env={**os.environ, 'TERM': 'xterm-256color', 'COLORTERM': ''})
     output = TerminalOutput(32, 60)
     data = output.data
     resized = None
@@ -75,7 +76,7 @@ def session(root, args, live, saved=None):
         return json.loads(paths[0].read_text()) if paths else None
 
     try:
-        until(lambda: b'\x1b[?1049h' in data and output.has(b'Theseus'))
+        until(lambda: b'\x1b[?1049h' in data and output.has(b'theseus'))
         assert not (termios.tcgetattr(slave)[3] & termios.ICANON)
         if live:
             until(lambda: output.has(b'Preview'))
@@ -90,7 +91,7 @@ def session(root, args, live, saved=None):
             # Only its public Finished footer establishes readiness to browse.
             until(lambda: output.has(b'Finished |'))
         else:
-            until(lambda: output.has(b'Scenarios', b'Stages'))
+            until(lambda: output.has(b'SCENARIOS', b'STAGES'))
         snapshot('ready')
         value = json.loads(saved.read_text())
         assert value['schema_version'] == 8 and value['outcome'] == 'passed', value

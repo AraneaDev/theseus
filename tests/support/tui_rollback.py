@@ -45,7 +45,7 @@ def session(root, policy=None, saved=None, legacy=False, unverified=False, negat
     before = termios.tcgetattr(slave)
     fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack('HHHH', 32, 60, 0, 0))
     args = ['run'] if live else ['report', str(saved)]
-    environment = {**docker_environment, 'TERM': 'xterm-256color'}
+    environment = {**docker_environment, 'TERM': 'xterm-256color', 'COLORTERM': ''}
     if not live:
         environment['DOCKER_HOST'] = 'unix:///nonexistent-theseus-rollback-offline.sock'
     proc = subprocess.Popen([binary, '--no-animation', *args], cwd=root, stdin=slave, stdout=slave,
@@ -79,7 +79,7 @@ def session(root, policy=None, saved=None, legacy=False, unverified=False, negat
         fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack('HHHH', rows, cols, 0, 0))
 
     try:
-        until(lambda: b'\x1b[?1049h' in data and b'Theseus' in data)
+        until(lambda: b'\x1b[?1049h' in data and b'theseus' in data)
         assert not (termios.tcgetattr(slave)[3] & termios.ICANON)
         if live:
             until(lambda: b'Preview' in data)

@@ -253,7 +253,9 @@ fn report(frame: &mut Frame, app: &App, area: Rect, width: u16, look: Look) {
     }
     let columns = split(area, Direction::Horizontal, &constraints);
     let records = record_count(app, Pane::new(columns[1], look).inner.width);
-    let run = if wide { run_panel(app) } else { vec![] };
+    let run = columns.get(2).map_or_else(Vec::new, |column| {
+        run_panel(app, Pane::new(*column, look).inner.width)
+    });
     let longest = rows.scenarios.len().max(records).max(run.len());
     let top = top_height(area, longest, look);
     let panes = columns
@@ -286,16 +288,38 @@ fn report(frame: &mut Frame, app: &App, area: Rect, width: u16, look: Look) {
 }
 fn fact(label: &str, value: Span<'static>) -> Line<'static> {
     Line::from(vec![
-        Span::styled(format!("{label:<11}"), theme::dim()),
+        Span::styled(format!("{label:<FACT_LABEL$}"), theme::dim()),
         value,
     ])
 }
+const FACT_LABEL: usize = 11;
+/// A fact whose value goes below its label, over as many lines as it needs,
+/// when it does not fit beside it.
+fn long_fact(label: &str, value: &str, width: u16) -> Vec<Line<'static>> {
+    let value = projection(value, 256).replace(['\n', '\t'], " ");
+    let width = usize::from(width).max(1);
+    if FACT_LABEL + Span::raw(value.as_str()).width() <= width {
+        return vec![fact(label, Span::raw(value))];
+    }
+    let mut lines = vec![fact(label, Span::raw(""))];
+    let mut row = String::new();
+    for c in value.chars() {
+        row.push(c);
+        if Span::raw(row.as_str()).width() > width {
+            row.pop();
+            lines.push(Line::raw(std::mem::take(&mut row)));
+            row.push(c);
+        }
+    }
+    lines.push(Line::raw(row));
+    lines
+}
 /// What the evidence on screen belongs to.
-pub(super) fn run_panel(app: &App) -> Vec<Line<'static>> {
+pub(super) fn run_panel(app: &App, width: u16) -> Vec<Line<'static>> {
     let Some(report) = &app.report else {
         return vec![];
     };
-    let one_line = |text: &str| Span::raw(projection(text, 256).replace(['\n', '\t'], " "));
+    let long = |label, value: &str| long_fact(label, value, width);
     let word = super::live_outcome_word(app);
     let (_, color) = theme::status(&word);
     let mut lines = vec![fact(
@@ -303,16 +327,16 @@ pub(super) fn run_panel(app: &App) -> Vec<Line<'static>> {
         Span::styled(super::safe_text(&word), theme::tone(color)),
     )];
     if let Some(scenario) = app.scenario() {
-        lines.push(fact("profile", one_line(&scenario.profile.to_string())));
-        lines.push(fact("scenario", one_line(&scenario.scenario.to_string())));
+        lines.extend(long("profile", &scenario.profile.to_string()));
+        lines.extend(long("scenario", &scenario.scenario.to_string()));
         if let Some(stage) = scenario.stages.get(app.stage_index) {
-            lines.push(fact("stage", one_line(&stage.name)));
+            lines.extend(long("stage", &stage.name));
         }
     }
     if let Some(elapsed) = app.run_clock() {
         lines.push(fact("time", Span::raw(clock(elapsed))));
     }
-    lines.push(fact("id", one_line(&report.run_id)));
+    lines.extend(long("id", &report.run_id));
     lines
 }
 fn counts(report: &crate::model::RunReport) -> [(&'static str, usize); 5] {

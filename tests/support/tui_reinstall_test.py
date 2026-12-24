@@ -49,7 +49,7 @@ class ReinstallVisibleTests(unittest.TestCase):
         self.assertFalse(comparison_visible(fresh, resized=True))
         fresh.feed(b'\x1b[2;1HComparison: before_reinstall -> reinstalled')
         self.assertFalse(comparison_visible(fresh, resized=True))
-        fresh.feed(b'\x1b[1;82H\xe2\x94\x90')
+        fresh.feed('\x1b[2;82H┐\x1b[48;1H└\x1b[48;82H┘'.encode())
         self.assertTrue(comparison_visible(fresh, resized=True))
         fresh.feed(b'\x1b[50;1H\x1b[2K')
         self.assertFalse(comparison_visible(fresh, resized=True))

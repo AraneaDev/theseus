@@ -72,7 +72,7 @@ HOME, END = b'\x1b[H', b'\x1b[F'
 PGUP, PGDN = b'\x1b[5~', b'\x1b[6~'
 CTRLHOME, CTRLEND = b'\x1b[1;5H', b'\x1b[1;5F'
 try:
-    expect('Records')
+    expect('DETAIL  record')
     assert native.modes["raw"]
     if case == 'report':
         key(b'\t\t\x1b[C\x1b[C')  # scenario -> stage -> evidence; Files

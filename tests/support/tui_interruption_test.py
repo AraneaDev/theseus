@@ -58,7 +58,7 @@ class InterruptionVisibleTests(unittest.TestCase):
         output.feed(b'\x1b[50;1HTab/Enter focus')
         self.assertFalse(proof_visible(output, resized=True))
         self.assertFalse(comparison_visible(output, 'interrupted', resized=True))
-        output.feed(b'\x1b[1;110H\xe2\x94\x90')
+        output.feed('\x1b[2;110H┐\x1b[48;1H└\x1b[48;110H┘'.encode())
         self.assertTrue(proof_visible(output, resized=True))
         self.assertTrue(comparison_visible(output, 'interrupted', resized=True))
         self.assertFalse(comparison_visible(output, 'recovered', resized=True))

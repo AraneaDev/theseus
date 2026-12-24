@@ -12,6 +12,7 @@ import sys
 from mcp_native import (ERAS, add_test_only_server_faults, attempt, checks, commands, digest,
     direct_ready, fault_recipe, prepare, prerequisites, run_cli, source_manifest, stages, verify)
 from plugin_native_pty import Session, latest
+import pane
 from terminal_screen import Screen
 
 
@@ -25,19 +26,7 @@ class McpSession(Session):
         (self.evidence / (self.name+'-'+label+'.screen')).write_bytes(self.screen.text())
 
     def detail(self):
-        lines = self.text().splitlines()
-        for row,line in enumerate(lines):
-            if 'Detail — record' in line:
-                at = line.index('Detail — record')
-                left, right = line.rfind('┌',0,at), line.find('┐',at)
-                assert left >= 0 and right > left, line
-                body = []
-                for following in lines[row+1:]:
-                    if following[left:left+1] == '└':
-                        break
-                    body.append(following[left+1:right])
-                return '\n'.join(body)
-        return ''
+        return '\n'.join(pane.body(self.text().splitlines(), 'DETAIL  record') or [])
 
     def detail_contains(self, text):
         return ' '.join(text.split()) in ' '.join(self.detail().split())
@@ -66,14 +55,14 @@ class McpSession(Session):
             if key:
                 self.key(key)
                 for _ in range(3): self.pump()
-        self.until(lambda:'Records' in self.text(), 'stage/evidence focus')
+        self.until(lambda:'DETAIL  record' in self.text(), 'stage/evidence focus')
 
     def resize(self, rows, columns):
         fcntl.ioctl(self.slave,termios.TIOCSWINSZ,struct.pack('HHHH',rows,columns,0,0))
         self.screen = Screen(rows,columns)
         self.steps.append({'resize':{'rows':rows,'columns':columns}})
         os.kill(self.proc.pid,signal.SIGWINCH)
-        self.until(lambda:'Theseus' in self.text() and 'Detail — record' in self.text(), 'redraw at actual new geometry')
+        self.until(lambda:'theseus' in self.text() and 'DETAIL  record' in self.text(), 'redraw at actual new geometry')
 
 
 def browse(session, report):

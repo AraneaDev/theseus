@@ -27,28 +27,23 @@ recipe_source = repo / 'tests/fixtures/interrupted-rollback'
 
 
 
+import pane
 from terminal_screen import Screen
 
 
 def detail_visible(screen, *tokens):
     """Require proof in the current Detail rectangle and a complete current frame."""
     lines = screen.text().decode().splitlines()
-    if not lines or not lines[0].endswith('┐'):
+    if not pane.complete(lines, screen.columns):
         return False
     if not any(any(marker in line for marker in ['Tab/Enter focus', 'Finished |', 'Offline report |'])
                for line in lines[-3:]):
         return False
-    for row, line in enumerate(lines):
-        column = line.find('┌Detail — record ')
-        if column < 0:
-            continue
-        body = []
-        for following in lines[row + 1:]:
-            if following[column:column + 1] == '└' and following.endswith('┘'):
-                current = ''.join(''.join(body).split()).encode()
-                return all(b''.join(token.split()) in current for token in tokens)
-            body.append(following[column + 1:screen.columns - 1])
-    return False
+    body = pane.body(lines, 'DETAIL  record ')
+    if body is None:
+        return False
+    current = ''.join(''.join(body).split()).encode()
+    return all(b''.join(token.split()) in current for token in tokens)
 
 
 def select_detail(send, until, screen, needle, *tokens):
@@ -56,7 +51,7 @@ def select_detail(send, until, screen, needle, *tokens):
     # Stage focus intact for the later k/j return through a filtered-out stage.
     send(b'/' + needle.encode() + b'\r')
     until(lambda: b'> ' + needle.encode() in screen.text()
-          and b'Detail \xe2\x80\x94 record 1 / 1' in screen.text()
+          and b'DETAIL  record 1 of 1' in screen.text()
           and (not needle.endswith(' stdout') or b'raw bytes ' in screen.text())
           and detail_visible(screen, *tokens))
 
@@ -80,7 +75,7 @@ def session(root, policy=None, saved=None, legacy=False, unverified=False, negat
     before = termios.tcgetattr(slave)
     fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack('HHHH', 32, 60, 0, 0))
     args = ['run'] if live else ['report', str(saved.parent)]
-    environment = {**docker_environment, 'TERM': 'xterm-256color'}
+    environment = {**docker_environment, 'TERM': 'xterm-256color', 'COLORTERM': ''}
     sentinel = root / 'offline-docker-called'
     if not live:
         environment['DOCKER_HOST'] = 'unix:///nonexistent-theseus-interrupted-rollback-offline.sock'
@@ -126,7 +121,7 @@ def session(root, policy=None, saved=None, legacy=False, unverified=False, negat
         fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack('HHHH', rows, cols, 0, 0))
 
     try:
-        until(lambda: b'\x1b[?1049h' in data and b'Theseus' in data)
+        until(lambda: b'\x1b[?1049h' in data and b'theseus' in data)
         assert not (termios.tcgetattr(slave)[3] & termios.ICANON)
         if live:
             until(lambda: b'Preview' in data)
