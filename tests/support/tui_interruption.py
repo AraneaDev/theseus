@@ -16,6 +16,7 @@ import time
 
 sys.dont_write_bytecode = True
 from docker_absence import require_container_absent
+import pane
 from terminal_screen import TerminalOutput
 
 repo = pathlib.Path(__file__).resolve().parents[2]
@@ -34,7 +35,7 @@ def comparison_visible(output, checkpoint, resized=False):
 
 def resized_footer_visible(output):
     return (output.screen.rows == 50 and output.screen.columns >= 100
-            and output.screen.cells.get((0, output.screen.columns - 1)) == '┐'
+            and pane.complete(output.screen.text().decode().splitlines(), output.screen.columns)
             and b'Tab/Enter' in b'\n'.join(output.screen.text().splitlines()[-3:]))
 
 
@@ -60,7 +61,7 @@ def session(root, args, live=False, cancel=False, saved=None):
     before = termios.tcgetattr(slave)
     fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack('HHHH', 32, 60, 0, 0))
     proc = subprocess.Popen([binary, '--no-animation', *args], cwd=root, stdin=slave, stdout=slave,
-                            stderr=slave, env={**os.environ, 'TERM': 'xterm-256color'})
+                            stderr=slave, env={**os.environ, 'TERM': 'xterm-256color', 'COLORTERM': ''})
     output = TerminalOutput(32, 60)
     data = output.data
     resized = None
@@ -103,7 +104,7 @@ def session(root, args, live=False, cancel=False, saved=None):
         return json.loads(paths[0].read_text()) if paths else None
 
     try:
-        until(lambda: b'\x1b[?1049h' in data and output.has(b'Theseus'))
+        until(lambda: b'\x1b[?1049h' in data and output.has(b'theseus'))
         assert not (termios.tcgetattr(slave)[3] & termios.ICANON)
         if live:
             until(lambda: output.has(b'Preview'))
@@ -120,7 +121,7 @@ def session(root, args, live=False, cancel=False, saved=None):
             saved = next(root.glob('.theseus-runs/*/report.json'))
             until(lambda: output.has(b'Finished |'))
         else:
-            until(lambda: output.has(b'Scenarios', b'Stages'))
+            until(lambda: output.has(b'SCENARIOS', b'STAGES'))
         snapshot('ready')
         value = json.loads(saved.read_text())
         assert value['schema_version'] == 8

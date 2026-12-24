@@ -1,6 +1,8 @@
 //! Suite state and workbench rendering; lifecycle execution stays in the shared worker.
 use super::{
-    App, safe_text,
+    App,
+    chrome::{self, Look, Pane},
+    safe_text,
     theme::{self, HELP_ONLY, Hint, REQUIRED, hint},
 };
 use crate::comparison::{
@@ -9,10 +11,10 @@ use crate::comparison::{
 use crossterm::event::{KeyCode, KeyEvent};
 use ratatui::{
     Frame,
-    layout::{Constraint, Layout},
+    layout::{Constraint, Direction, Rect},
     style::{Modifier, Style},
-    text::{Line, Span},
-    widgets::{Block, Paragraph, Wrap},
+    text::Span,
+    widgets::{Paragraph, Wrap},
 };
 use std::path::PathBuf;
 
@@ -146,9 +148,6 @@ pub(super) fn input(app: &mut App, key: KeyEvent) {
 fn bounded(text: &str) -> String {
     super::render::projection(text, 512)
 }
-fn panel(title: &str) -> Block<'_> {
-    theme::plain_panel(title, false)
-}
 fn heading_field(label: &str, value: &str, width: usize, limit: usize) -> String {
     let available = width.saturating_sub(label.len());
     let value = super::render::projection(value, available.min(limit).max(4));
@@ -169,69 +168,76 @@ pub(super) fn render(frame: &mut Frame, app: &App) {
     if view.report.is_some() {
         app.viewport.borrow_mut().update(app, None);
     }
+    let look = Look::of(frame);
     let width = frame.area().width;
-    let footer = theme::footer(&status, &hints(app, view), width);
-    let layout = Layout::vertical([
-        Constraint::Length(3),
-        Constraint::Min(1),
-        Constraint::Length(theme::footer_height(&footer, width)),
-    ])
-    .split(frame.area());
-    let suffix = if view.report.is_none() && app.has_started() {
-        " | Live evidence pending or unavailable"
-    } else if view.report.is_none() {
-        if super::preview_edit::dirty(app) {
-            " | UNSAVED draft — accepted preview; no commands executed"
-        } else {
-            " | Preview — no commands executed"
-        }
-    } else {
-        ""
-    };
-    let mut spans = vec![
+    let footer = theme::footer(&status, &hints(app, view), width.saturating_sub(1));
+    let mut heading = vec![
         Span::styled(
             safe_text(&bounded(&m.name)),
             Style::default().add_modifier(Modifier::BOLD),
         ),
-        Span::raw(safe_text(&format!(" | Baseline: {}", bounded(&m.baseline)))),
+        Span::styled(
+            safe_text(&format!("  baseline {}", bounded(&m.baseline))),
+            theme::dim(),
+        ),
     ];
     // Before a report exists there is no observed outcome to show; a default
     // "passed" in a preview would read as a result.
     if view.report.is_some() {
-        spans.push(Span::raw(" | "));
-        spans.push(theme::status_word(&super::live_outcome_word(app), true));
+        heading.push(Span::raw("   "));
+        heading.push(theme::status_word(&super::live_outcome_word(app), true));
     }
-    spans.push(Span::raw(suffix));
+    let mut right = Vec::new();
+    if view.report.is_none() {
+        right.push(vec![if app.has_started() {
+            Span::styled("live evidence pending or unavailable", theme::dim())
+        } else if super::preview_edit::dirty(app) {
+            Span::styled(
+                "UNSAVED draft — accepted preview; no commands executed",
+                theme::warning(),
+            )
+        } else {
+            Span::styled("Preview — no commands executed", theme::dim())
+        }]);
+    }
     if let Some(elapsed) = app.run_clock() {
         let clock = super::render::clock(elapsed);
-        spans.push(if app.active {
+        right.push(vec![if app.active {
             Span::styled(
-                format!(" | {} running {clock}", super::render::spinner(elapsed)),
+                format!("{} running {clock}", super::render::spinner(elapsed)),
                 theme::mint(),
             )
         } else {
-            Span::styled(format!(" | ran {clock}"), theme::dim())
-        });
+            Span::styled(format!("ran {clock}"), theme::dim())
+        }]);
     }
-    let title = Line::from(spans);
-    frame.render_widget(
-        Paragraph::new(title)
-            .block(panel("Theseus comparison"))
-            .wrap(Wrap { trim: false }),
-        layout[0],
-    );
+    let header = chrome::header("compare", heading, right, width);
+    let main = chrome::frame(frame, header, footer, look);
     if let Some(report) = &view.report {
-        let narrow = frame.area().width < 100;
-        let parts = if narrow {
+        let narrow = width < 100;
+        // Three or four panes on top of each other: rows go to content, not to air.
+        let look = chrome::Look {
+            tall: look.tall && main.height >= if narrow { 48 } else { 36 },
+            ..look
+        };
+        let (direction, first, second) = if narrow {
             // At minimum terminal height, give the selected Cell detail room
             // even though the cell selector itself cannot fit on screen.
-            let selector_height = if layout[1].height < 18 { 0 } else { 6 };
-            Layout::vertical([Constraint::Length(selector_height), Constraint::Min(1)])
-                .split(layout[1])
+            let selector = if main.height < 18 { 0 } else { 6 };
+            (
+                Direction::Vertical,
+                Constraint::Length(selector),
+                Constraint::Min(1),
+            )
         } else {
-            Layout::horizontal([Constraint::Percentage(40), Constraint::Percentage(60)])
-                .split(layout[1])
+            (
+                Direction::Horizontal,
+                Constraint::Percentage(40),
+                Constraint::Percentage(60),
+            )
         };
+        let parts = chrome::split(main, direction, &[first, second], look);
+        let evidence = Pane::new(parts[1], look).inner;
         let row_start = view
             .row
             .saturating_sub(32)
@@ -249,7 +255,7 @@ pub(super) fn render(frame: &mut Frame, app: &App) {
                 };
                 (
                     format!(
-                        "{} {}/{}/{} {} {word}",
+                        "{} {}/{}/{} {}",
                         bounded(&c.variant_id),
                         c.profile,
                         c.scenario,
@@ -260,15 +266,7 @@ pub(super) fn render(frame: &mut Frame, app: &App) {
                 )
             })
             .collect::<Vec<_>>();
-        let drawn = theme::status_list(
-            frame,
-            parts[0],
-            theme::panel("Comparison rows — Tab evidence", !view.evidence_focus),
-            rows.iter().map(|(t, w)| (t.clone(), w.as_str())).collect(),
-            view.row.saturating_sub(row_start),
-        );
-        app.hits.borrow_mut().cells = Some(super::mouse::ListHit::drawn(row_start, drawn));
-        let heading_width = parts[1].width.saturating_sub(2) as usize;
+        let heading_width = usize::from(evidence.width);
         let compact = parts[1].height < 16;
         let heading = report
             .cells
@@ -320,48 +318,80 @@ pub(super) fn render(frame: &mut Frame, app: &App) {
                 }
             })
             .unwrap_or_default();
-        let lines = Paragraph::new(heading.as_str())
-            .wrap(Wrap { trim: false })
-            .line_count(parts[1].width.saturating_sub(2));
-        let heading_height = u16::try_from(lines.saturating_add(2)).unwrap_or(u16::MAX);
-        let detail = Layout::vertical([Constraint::Length(heading_height), Constraint::Min(1)])
-            .split(parts[1]);
-        frame.render_widget(
-            Paragraph::new(heading)
-                .wrap(Wrap { trim: false })
-                .block(panel(if compact {
-                    "Selected cell — full in Cell detail"
-                } else {
-                    "Selected cell"
-                })),
-            detail[0],
+        let body = Paragraph::new(heading).wrap(Wrap { trim: false });
+        let lines = u16::try_from(body.line_count(evidence.width.max(1))).unwrap_or(u16::MAX);
+        let cell_height = lines
+            .saturating_add(look.edges() + look.heading())
+            .min(parts[1].height);
+        let rest = parts[1].height.saturating_sub(cell_height);
+        let records = super::render::record_count(app, evidence.width);
+        let records_height = super::render::top_height(
+            Rect {
+                height: rest,
+                ..parts[1]
+            },
+            records,
+            look,
         );
-        super::render::record_panes(frame, app, detail[1], view.evidence_focus);
+        let stack = chrome::split(
+            parts[1],
+            Direction::Vertical,
+            &[
+                Constraint::Length(cell_height),
+                Constraint::Length(records_height),
+                Constraint::Min(1),
+            ],
+            look,
+        );
+        let panes = [parts[0], stack[0], stack[1], stack[2]].map(|r| Pane::new(r, look));
+        chrome::draw(frame, &panes, look);
+        let focused = !view.evidence_focus;
+        for (pane, title, note, focused) in [
+            (
+                panes[0],
+                "Comparison rows",
+                report.cells.len().to_string(),
+                focused,
+            ),
+            (
+                panes[1],
+                "Selected cell",
+                if compact {
+                    "full in Cell detail".to_string()
+                } else {
+                    String::new()
+                },
+                false,
+            ),
+            (panes[2], "Records", records.to_string(), !focused),
+        ] {
+            let (head, _) = pane.parts(look);
+            frame.render_widget(chrome::heading(title, &note, focused, look), head);
+        }
+        let drawn = theme::rows(
+            frame,
+            panes[0],
+            panes[0].parts(look).1,
+            theme::status_rows(&rows, look),
+            view.row.saturating_sub(row_start),
+            focused,
+            look,
+        );
+        app.hits.borrow_mut().cells = Some(super::mouse::ListHit::drawn(row_start, drawn));
+        frame.render_widget(body, panes[1].parts(look).1);
+        super::render::record_panes(frame, app, panes[2], panes[3], !focused, look);
     } else if app.has_started() {
-        frame.render_widget(
-            Paragraph::new(app.pending_text())
-                .block(panel("Live evidence"))
-                .wrap(Wrap { trim: false })
-                .scroll((app.scroll, 0)),
-            layout[1],
-        );
-        app.hits.borrow_mut().scroll = Some(layout[1]);
+        let body = Paragraph::new(app.pending_text());
+        super::render::document(frame, app, main, "Live evidence", body, look);
     } else {
-        app.hits.borrow_mut().scroll = Some(layout[1]);
-        let doc = suite_preview(app, view);
-        frame.render_widget(
-            Paragraph::new(doc.lines())
-                .block(panel(if super::preview_edit::dirty(app) {
-                    "ACCEPTED suite preview (draft UNSAVED)"
-                } else {
-                    "Explicit suite preview — r to start"
-                }))
-                .wrap(Wrap { trim: false })
-                .scroll((app.scroll, 0)),
-            layout[1],
-        );
+        let title = if super::preview_edit::dirty(app) {
+            "ACCEPTED suite preview (draft UNSAVED)"
+        } else {
+            "Explicit suite preview"
+        };
+        let body = Paragraph::new(suite_preview(app, view).lines());
+        super::render::document(frame, app, main, title, body, look);
     }
-    frame.render_widget(footer, layout[2]);
 }
 /// While a suite runs, a not-yet-compared cell whose variant, scenario and
 /// stage the latest source event names is executing now.

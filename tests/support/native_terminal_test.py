@@ -5,16 +5,15 @@ import pathlib
 import sys
 import tempfile
 import time
+import pane
 from terminal_session import NativeSession, SessionDiagnostics
 
 
 def resized_frame(terminal):
-    cells = terminal.output.screen.cells
     # A buffered 120-column Preview is not evidence of the new 82-column frame:
-    # require the header box to close at column 81 within the first rows.
-    return (terminal.output.has(b'Preview') and cells.get((0, 81)) == '┐'
-            and any(cells.get((row, 0)) == '└' and cells.get((row, 81)) == '┘'
-                    for row in range(2, 5)))
+    # require the grid to close at column 81.
+    return (terminal.output.has(b'Preview')
+            and pane.complete(terminal.output.screen.text().decode().splitlines(), 82))
 
 
 binary = sys.argv[1]

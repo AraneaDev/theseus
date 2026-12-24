@@ -20,6 +20,21 @@ mod fixtures {
         "/tests/support/comparison.rs"
     ));
 }
+pub(super) fn preview_app(root: &std::path::Path) -> App {
+    let suite = suites::load(&fixtures::recipe_suite(root)).unwrap();
+    App::comparison_preview(
+        suite,
+        SuiteRunOptions {
+            output_root: root.join("output"),
+            pull: false,
+            allow_privileged_daemon: false,
+        },
+    )
+}
+pub(super) fn report_app(root: &std::path::Path) -> App {
+    let root = fixtures::saved(root);
+    App::comparison_offline(suites::load_document(&root).unwrap(), root)
+}
 #[test]
 fn suite_start_is_consumed_once_and_original_preview_matrix_is_unchanged() {
     let t = tempfile::tempdir().unwrap();
@@ -326,7 +341,7 @@ fn dirty_preview_labels_accepted_document_and_offline_preview_cannot_edit() {
     input(&mut app, KeyCode::Esc.into());
     let text = screen(&app);
     assert!(text.contains("UNSAVED draft"));
-    assert!(text.contains("ACCEPTED recipe preview"));
+    assert!(text.contains("ACCEPTED RECIPE PREVIEW"));
     let mut offline = App::offline(
         crate::model::RunReport::new("offline"),
         t.path().to_path_buf(),

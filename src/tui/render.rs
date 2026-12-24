@@ -1,5 +1,6 @@
 use super::{
     App, Focus, Tab,
+    chrome::{self, Look, Pane},
     mouse::ListHit,
     safe_text,
     theme::{self, Group, HELP, HELP_ONLY, Hint, REQUIRED, hint},
@@ -7,9 +8,9 @@ use super::{
 use ratatui::{
     Frame,
     layout::{Constraint, Direction, Layout, Rect},
-    style::{Color, Modifier, Style},
+    style::{Modifier, Style},
     text::{Line, Span, Text},
-    widgets::{List, ListState, Paragraph, Wrap},
+    widgets::{Paragraph, Wrap},
 };
 pub fn render(frame: &mut Frame, app: &App) {
     *app.hits.borrow_mut() = Default::default();
@@ -74,69 +75,393 @@ fn mode(frame: &mut Frame, app: &App) {
         super::comparison::render(frame, app);
         return;
     }
-    let area = frame.area();
-    let narrow = area.width < 85;
-    let header = header(app, area.width);
-    // Borders plus one or two wrapped lines; never a reserved empty line.
-    let header_height = (header.line_count(area.width.saturating_sub(2)) as u16).clamp(3, 4);
-    let footer = theme::footer(&footer_status(app), &hints(app), area.width);
-    let footer_height = theme::footer_height(&footer, area.width);
-    let main = Layout::vertical([
-        Constraint::Length(header_height),
-        Constraint::Min(1),
-        Constraint::Length(footer_height),
-    ])
-    .split(area);
-    frame.render_widget(header, main[0]);
-    if app.report.is_none() {
-        let title = if app.has_started() {
-            "Live evidence"
-        } else if super::preview_edit::dirty(app) {
+    let look = Look::of(frame);
+    let columns = frame.area().width;
+    let side = app.report.is_some() && side_column(app, columns, look);
+    let (screen, status, right) = header(app, columns, side);
+    let header = chrome::header(screen, status, right, columns);
+    let footer = theme::footer(&footer_status(app), &hints(app), columns.saturating_sub(1));
+    let main = chrome::frame(frame, header, footer, look);
+    if app.report.is_some() {
+        report(frame, app, main, side, look);
+    } else if app.has_started() {
+        document(
+            frame,
+            app,
+            main,
+            "Live evidence",
+            Paragraph::new(app.pending_text()),
+            look,
+        );
+    } else if columns < chrome::WIDE || !preview_panels(frame, app, main, look) {
+        let title = if super::preview_edit::dirty(app) {
             "ACCEPTED recipe preview (draft UNSAVED)"
         } else {
             "Recipe / command and environment preview"
         };
-        let body = if app.has_started() {
-            Paragraph::new(app.pending_text())
-        } else {
-            Paragraph::new(app.preview_lines())
-        };
-        frame.render_widget(
-            body.block(theme::plain_panel(title, true))
-                .wrap(Wrap { trim: false })
-                .scroll((app.scroll, 0)),
-            main[1],
+        document(
+            frame,
+            app,
+            main,
+            title,
+            Paragraph::new(app.preview_lines()),
+            look,
         );
-        app.hits.borrow_mut().scroll = Some(main[1]);
-    } else {
-        let rows = selector_rows(app);
-        let parts = Layout::default()
-            .direction(if narrow {
-                Direction::Vertical
-            } else {
-                Direction::Horizontal
-            })
-            .constraints(if narrow {
-                vec![Constraint::Length(4), Constraint::Min(1)]
-            } else {
-                vec![
-                    Constraint::Length(selector_width(&rows, area.width)),
-                    Constraint::Min(1),
-                ]
-            })
-            .split(main[1]);
-        selectors(frame, app, parts[0], narrow, rows);
-        evidence(frame, app, parts[1]);
     }
-    frame.render_widget(footer, main[2]);
 }
-/// Outcome once, coloured counts, and the run id in lavender at the right.
-fn header(app: &App, width: u16) -> Paragraph<'static> {
-    let mut block = theme::plain_panel("Theseus", false);
-    let line = if let Some(r) = &app.report {
-        let c = r.counts();
+/// One scrolling pane over the whole screen.
+pub(super) fn document(
+    frame: &mut Frame,
+    app: &App,
+    area: Rect,
+    title: &str,
+    body: Paragraph<'static>,
+    look: Look,
+) {
+    let pane = Pane::new(area, look);
+    chrome::draw(frame, &[pane], look);
+    let (head, rest) = pane.parts(look);
+    frame.render_widget(chrome::heading(title, "", true, look), head);
+    frame.render_widget(
+        body.wrap(Wrap { trim: false }).scroll((app.scroll, 0)),
+        rest,
+    );
+    chrome::extend_sunken(frame, rest);
+    app.hits.borrow_mut().scroll = Some(area);
+}
+/// Width of the column with the run and its checks.
+const SIDE: u16 = 38;
+/// Whether the run and its checks get that column: only when it fits whole and
+/// leaves the evidence readable. Otherwise the header carries both.
+fn side_column(app: &App, width: u16, look: Look) -> bool {
+    let gaps = if look.filled { 4 } else { 0 };
+    let rest = SIDE + gaps + selector_width(&selector_rows(app), width, look);
+    look.tall && width >= chrome::WIDE && width.saturating_sub(rest) >= chrome::READABLE
+}
+/// The preview in panels. Draws nothing and returns false when a side panel
+/// would cut off part of the recipe or squeeze the commands; the single column
+/// can always scroll.
+fn preview_panels(frame: &mut Frame, app: &App, area: Rect, look: Look) -> bool {
+    let Some(panels) = super::preview_doc::panels(app) else {
+        return false;
+    };
+    let columns = chrome::split(
+        area,
+        Direction::Horizontal,
+        &[
+            Constraint::Length(40),
+            Constraint::Min(1),
+            Constraint::Length(55),
+        ],
+        look,
+    );
+    let text =
+        |doc: &super::preview_doc::Doc| Paragraph::new(doc.lines()).wrap(Wrap { trim: false });
+    let needs = |doc: &super::preview_doc::Doc, column: Rect| {
+        // The last line only ends the one before it.
+        text(doc).line_count(Pane::new(column, look).inner.width.max(1)) as u16
+    };
+    let chrome_rows = look.edges() + look.heading();
+    let top = needs(&panels.selection, columns[0]).max(needs(&panels.environment, columns[2]))
+        + chrome_rows;
+    let below =
+        needs(&panels.container, columns[0]).max(needs(&panels.observe, columns[2])) + chrome_rows;
+    if columns[1].width < chrome::READABLE || top + below + 1 > area.height {
+        return false;
+    }
+    let rows = |column| {
+        chrome::split(
+            column,
+            Direction::Vertical,
+            &[Constraint::Length(top), Constraint::Min(1)],
+            look,
+        )
+    };
+    let (left, right) = (rows(columns[0]), rows(columns[2]));
+    let title = if super::preview_edit::dirty(app) {
+        "Accepted steps"
+    } else {
+        "Steps"
+    };
+    let parts = [
+        ("Will run", left[0], &panels.selection),
+        ("Container", left[1], &panels.container),
+        (title, columns[1], &panels.steps),
+        ("Environment", right[0], &panels.environment),
+        ("Observe", right[1], &panels.observe),
+    ]
+    .map(|(title, outer, doc)| (title, Pane::new(outer, look), doc));
+    chrome::draw(frame, &parts.map(|(_, pane, _)| pane), look);
+    for (i, (title, pane, doc)) in parts.into_iter().enumerate() {
+        let steps = i == 2;
+        let (head, body) = pane.parts(look);
+        frame.render_widget(chrome::heading(title, "", steps, look), head);
+        let scroll = if steps { app.scroll } else { 0 };
+        frame.render_widget(text(doc).scroll((scroll, 0)), body);
+        chrome::extend_sunken(frame, body);
+    }
+    app.hits.borrow_mut().scroll = Some(columns[1]);
+    true
+}
+/// Height of the top row of panes: what its fullest list needs, at most half.
+pub(super) fn top_height(area: Rect, longest: usize, look: Look) -> u16 {
+    let chrome_rows = look.edges() + look.heading();
+    let needed = u16::try_from(longest).unwrap_or(u16::MAX);
+    needed
+        .saturating_add(chrome_rows)
+        .min(area.height / 2)
+        .max(chrome_rows + 1)
+}
+fn report(frame: &mut Frame, app: &App, area: Rect, side: bool, look: Look) {
+    let rows = selector_rows(app);
+    let split = |area, direction, constraints: &[Constraint]| {
+        chrome::split(area, direction, constraints, look)
+    };
+    if area.width < chrome::NARROW {
+        // Stacked: both selectors in a strip, then the evidence.
+        let strip = look.edges() + 1 + 2;
+        let areas = split(
+            area,
+            Direction::Vertical,
+            &[Constraint::Length(strip), Constraint::Min(1)],
+        );
+        let strip = split(
+            areas[0],
+            Direction::Horizontal,
+            &[
+                Constraint::Length(scenario_width(&rows, area.width, look)),
+                Constraint::Min(1),
+            ],
+        );
+        let detail_width = Pane::new(areas[1], look).inner.width;
+        let records = record_count(app, detail_width);
+        let evidence = split(
+            areas[1],
+            Direction::Vertical,
+            &[
+                Constraint::Length(top_height(areas[1], records, look)),
+                Constraint::Min(1),
+            ],
+        );
+        let panes = [strip[0], strip[1], evidence[0], evidence[1]].map(|r| Pane::new(r, look));
+        chrome::draw(frame, &panes, look);
+        // No row to spare for air under the headings in the strip.
+        let tight = Look {
+            tall: false,
+            ..look
+        };
+        selectors(frame, app, [panes[0], panes[1]], rows, tight);
+        evidence_panes(frame, app, panes[2], panes[3], look);
+        return;
+    }
+    let mut constraints = vec![
+        Constraint::Length(selector_width(&rows, area.width, look)),
+        Constraint::Min(1),
+    ];
+    if side {
+        constraints.push(Constraint::Length(SIDE));
+    }
+    let columns = split(area, Direction::Horizontal, &constraints);
+    let records = record_count(app, Pane::new(columns[1], look).inner.width);
+    let run = columns.get(2).map_or_else(Vec::new, |column| {
+        run_panel(app, Pane::new(*column, look).inner.width)
+    });
+    let longest = rows.scenarios.len().max(records).max(run.len());
+    let top = top_height(area, longest, look);
+    let panes = columns
+        .iter()
+        .flat_map(|column| {
+            split(
+                *column,
+                Direction::Vertical,
+                &[Constraint::Length(top), Constraint::Min(1)],
+            )
+        })
+        .map(|r| Pane::new(r, look))
+        .collect::<Vec<_>>();
+    chrome::draw(frame, &panes, look);
+    selectors(frame, app, [panes[0], panes[1]], rows, look);
+    evidence_panes(frame, app, panes[2], panes[3], look);
+    if side {
+        let total = app.report.as_ref().map_or(0, |r| {
+            counts(r).iter().map(|(_, count)| count).sum::<usize>()
+        });
+        for (pane, title, note, lines) in [
+            (panes[4], "Run", String::new(), run),
+            (panes[5], "Checks", total.to_string(), checks_panel(app)),
+        ] {
+            let (head, body) = pane.parts(look);
+            frame.render_widget(chrome::heading(title, &note, false, look), head);
+            frame.render_widget(Paragraph::new(lines), body);
+        }
+    }
+}
+fn fact(label: &str, value: Span<'static>) -> Line<'static> {
+    Line::from(vec![
+        Span::styled(format!("{label:<FACT_LABEL$}"), theme::dim()),
+        value,
+    ])
+}
+const FACT_LABEL: usize = 11;
+/// A fact whose value goes below its label, over as many lines as it needs,
+/// when it does not fit beside it.
+fn long_fact(label: &str, value: &str, width: u16) -> Vec<Line<'static>> {
+    let value = projection(value, 256).replace(['\n', '\t'], " ");
+    let width = usize::from(width).max(1);
+    if FACT_LABEL + Span::raw(value.as_str()).width() <= width {
+        return vec![fact(label, Span::raw(value))];
+    }
+    let mut lines = vec![fact(label, Span::raw(""))];
+    let mut row = String::new();
+    for c in value.chars() {
+        row.push(c);
+        if Span::raw(row.as_str()).width() > width {
+            row.pop();
+            lines.push(Line::raw(std::mem::take(&mut row)));
+            row.push(c);
+        }
+    }
+    lines.push(Line::raw(row));
+    lines
+}
+/// What the evidence on screen belongs to.
+pub(super) fn run_panel(app: &App, width: u16) -> Vec<Line<'static>> {
+    let Some(report) = &app.report else {
+        return vec![];
+    };
+    let long = |label, value: &str| long_fact(label, value, width);
+    let word = super::live_outcome_word(app);
+    let (_, color) = theme::status(&word);
+    let mut lines = vec![fact(
+        "result",
+        Span::styled(super::safe_text(&word), theme::tone(color)),
+    )];
+    if let Some(scenario) = app.scenario() {
+        lines.extend(long("profile", &scenario.profile.to_string()));
+        lines.extend(long("scenario", &scenario.scenario.to_string()));
+    }
+    if let Some(elapsed) = app.run_clock() {
+        lines.push(fact("time", Span::raw(clock(elapsed))));
+    }
+    lines.extend(long("id", &report.run_id));
+    // Last: its name has no fixed length, and the selector shows it as well.
+    if let Some(stage) = app.scenario().and_then(|s| s.stages.get(app.stage_index)) {
+        lines.extend(long("stage", &stage.name));
+    }
+    lines
+}
+fn counts(report: &crate::model::RunReport) -> [(&'static str, usize); 5] {
+    let c = report.counts();
+    [
+        ("passed", c.passed_checks),
+        ("failed", c.failed_checks),
+        ("review", c.review_findings),
+        ("incomplete", c.incomplete_checks),
+        ("skipped", c.skipped_checks),
+    ]
+}
+fn count_style(word: &str, count: usize) -> Style {
+    if count == 0 {
+        theme::dim()
+    } else {
+        theme::tone(theme::status(word).1)
+    }
+}
+pub(super) fn checks_panel(app: &App) -> Vec<Line<'static>> {
+    let Some(report) = &app.report else {
+        return vec![];
+    };
+    let mut lines = counts(report)
+        .into_iter()
+        .map(|(word, count)| {
+            fact(
+                word,
+                Span::styled(count.to_string(), count_style(word, count)),
+            )
+        })
+        .collect::<Vec<_>>();
+    let (key, does) = if app.active {
+        ("c", " cancels this run")
+    } else {
+        ("f", " jumps to the next problem")
+    };
+    lines.push(Line::raw(""));
+    lines.push(Line::from(vec![
+        Span::styled(key, theme::accent()),
+        Span::styled(does, theme::dim()),
+    ]));
+    lines
+}
+type Header = (&'static str, Vec<Span<'static>>, Vec<Vec<Span<'static>>>);
+/// Screen name, outcome or activity, and the counts and run id unless they
+/// have a side column.
+fn header(app: &App, width: u16, side: bool) -> Header {
+    let Some(report) = &app.report else {
+        return if app.has_started() {
+            let mut status = run_activity(app);
+            if status.is_empty() {
+                status.push(theme::status_word(&super::live_outcome_word(app), true));
+            }
+            ("live run", status, vec![])
+        } else if super::preview_edit::dirty(app) {
+            let notice = "UNSAVED draft — accepted preview below; no commands executed";
+            let style = theme::warning().add_modifier(Modifier::BOLD);
+            ("preview", vec![Span::styled(notice, style)], vec![])
+        } else {
+            let name = app.recipe.as_ref().map_or(String::new(), |r| {
+                projection(&r.recipe.name, 128).replace(['\n', '\t'], " ")
+            });
+            let notice = Span::styled("Preview — no commands executed", theme::dim());
+            ("preview", vec![Span::raw(name)], vec![vec![notice]])
+        };
+    };
+    // While a run is active the report is partial; its activity says so
+    // instead of its provisional "incomplete" outcome.
+    let activity = run_activity(app);
+    let status = if app.active && !activity.is_empty() {
+        activity
+    } else {
+        let mut status = vec![theme::status_word(&super::live_outcome_word(app), true)];
+        if !activity.is_empty() {
+            status.push(Span::raw("   "));
+            status.extend(activity);
+        }
+        status
+    };
+    let right = if side {
+        let stages = app.scenario().map_or(0, |s| s.stages.len());
+        if stages == 0 {
+            vec![]
+        } else {
+            // During a run neither number is progress: the list still grows.
+            let (label, total) = if app.active {
+                ("selected stage ", String::new())
+            } else {
+                ("stage ", format!(" of {stages}"))
+            };
+            vec![vec![
+                Span::styled(label, theme::dim()),
+                Span::styled(
+                    (app.stage_index + 1).to_string(),
+                    Style::default().add_modifier(Modifier::BOLD),
+                ),
+                Span::styled(total, theme::dim()),
+            ]]
+        }
+    } else {
+        let mut spans = Vec::new();
+        for (word, count) in counts(report) {
+            if !spans.is_empty() {
+                spans.push(Span::raw("  "));
+            }
+            // The outcome already carries the glyph; counts use colour only.
+            spans.push(Span::styled(
+                format!("{word} {count}"),
+                count_style(word, count),
+            ));
+        }
         let budget = (width as usize).saturating_sub(16) / 2;
-        let id = projection(&r.run_id, 256).replace(['\n', '\t'], " ");
+        let id = projection(&report.run_id, 256).replace(['\n', '\t'], " ");
         let id = if id.chars().count() > budget {
             let tail = id
                 .chars()
@@ -147,74 +472,17 @@ fn header(app: &App, width: u16) -> Paragraph<'static> {
         } else {
             id
         };
+        let mut right = vec![spans];
         if budget >= 6 {
-            block = block.title(
-                Line::from(Span::styled(
-                    format!(" run {} ", safe_text(&id)),
-                    theme::secondary(),
-                ))
-                .right_aligned(),
-            );
+            right.push(vec![Span::styled(
+                format!("run {}", safe_text(&id)),
+                theme::secondary(),
+            )]);
         }
-        let mut spans = vec![
-            // While a run is active the report is partial; say so instead of
-            // showing its provisional "incomplete" outcome.
-            theme::status_word(&super::live_outcome_word(app), true),
-            // The label only fits on wide terminals; narrow ones keep every count.
-            Span::styled(
-                if width >= 85 {
-                    "  │ checks  "
-                } else {
-                    "  │ "
-                },
-                theme::dim(),
-            ),
-        ];
-        for (i, (word, count)) in [
-            ("passed", c.passed_checks),
-            ("failed", c.failed_checks),
-            ("review", c.review_findings),
-            ("incomplete", c.incomplete_checks),
-            ("skipped", c.skipped_checks),
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            if i > 0 {
-                spans.push(Span::raw("  "));
-            }
-            // The outcome already carries the glyph; counts use colour only.
-            let (_, color) = theme::status(word);
-            let style = if count == 0 {
-                theme::dim()
-            } else {
-                Style::default().fg(color)
-            };
-            spans.push(Span::styled(format!("{word} {count}"), style));
-        }
-        // Activity stays on the counts line when it fits; otherwise it gets its
-        // own line so the spinner, stage and clock are never split apart.
-        let mut activity = run_activity(app);
-        let fits = Line::from(spans.clone()).width() + Line::from(activity.clone()).width()
-            <= width.saturating_sub(2) as usize;
-        if fits || activity.is_empty() {
-            spans.extend(activity);
-            vec![Line::from(spans)]
-        } else {
-            activity.remove(0);
-            vec![Line::from(spans), Line::from(activity)]
-        }
-    } else if app.has_started() {
-        vec![Line::raw("Live evidence pending or unavailable")]
-    } else if super::preview_edit::dirty(app) {
-        vec![Line::styled(
-            "UNSAVED draft — accepted preview below; no commands executed",
-            theme::tone(Color::Yellow).add_modifier(Modifier::BOLD),
-        )]
-    } else {
-        vec![Line::raw("Preview — no commands executed")]
+        right
     };
-    Paragraph::new(line).block(block).wrap(Wrap { trim: false })
+    let screen = if app.active { "live run" } else { "report" };
+    (screen, status, right)
 }
 pub(super) fn clock(elapsed: std::time::Duration) -> String {
     let secs = elapsed.as_secs();
@@ -265,7 +533,7 @@ fn run_activity(app: &App) -> Vec<Span<'static>> {
     let Some(elapsed) = app.run_clock() else {
         return vec![];
     };
-    let mut spans = vec![Span::styled("  │ ", theme::dim())];
+    let mut spans = vec![];
     if app.active {
         let accent = theme::mint();
         spans.push(Span::styled(format!("{} ", spinner(elapsed)), accent));
@@ -385,30 +653,45 @@ pub(super) fn hints(app: &App) -> Vec<Hint> {
     hints
 }
 /// Bounded (<= 64 each) scenario and stage rows with their status words, plus
-/// the window starts. Row text keeps the trailing status word that terminal
-/// harnesses match (`> rolled_back passed`).
+/// the window starts.
 pub(super) struct SelectorRows {
     scenario_start: usize,
     stage_start: usize,
     scenarios: Vec<(String, String)>,
     stages: Vec<(String, String)>,
 }
-/// Left column wide enough for the longest visible row (border, glyph and
-/// selection marker included), kept between 22% and 45% of the width.
-fn selector_width(rows: &SelectorRows, width: u16) -> u16 {
-    let longest = rows
-        .scenarios
-        .iter()
-        .chain(&rows.stages)
-        .map(|(text, _)| Span::raw(safe_text(text)).width())
+fn longest(rows: &[(String, String)], look: Look) -> usize {
+    rows.iter()
+        .map(|(name, word)| {
+            let word = if theme::names_status(word, look) {
+                word.len() + 1
+            } else {
+                0
+            };
+            Span::raw(safe_text(name)).width() + word
+        })
         .max()
-        .unwrap_or(0);
-    let needed = u16::try_from(longest + 6).unwrap_or(u16::MAX);
+        .unwrap_or(0)
+}
+/// Left column wide enough for its longest visible row, kept between 22% and
+/// 45% of the width.
+fn selector_width(rows: &SelectorRows, width: u16, look: Look) -> u16 {
+    let longest = longest(&rows.scenarios, look).max(longest(&rows.stages, look));
+    // Glyph, then padding on both sides, or the marker and both lines.
+    let around = if look.filled { 2 } else { 6 } + 2 * usize::from(look.pad);
+    let needed = u16::try_from(longest + around).unwrap_or(u16::MAX);
     // Widen past the former fixed 30 columns only while the evidence side keeps
     // at least 70, so one-line evidence records never wrap sooner than before.
     let high = (width * 45 / 100).min(width.saturating_sub(70)).max(30);
     let low = (width * 22 / 100).min(high);
     needed.clamp(low, high)
+}
+/// Side by side in the stacked strip: scenarios get what their longest row
+/// needs, within 25%..35%, and stages the rest.
+fn scenario_width(rows: &SelectorRows, width: u16, look: Look) -> u16 {
+    let needed = u16::try_from(longest(&rows.scenarios, look) + 6).unwrap_or(u16::MAX);
+    let (low, high) = (width / 4, width * 35 / 100);
+    needed.clamp(low, high.max(low))
 }
 fn selector_rows(app: &App) -> SelectorRows {
     let scenario_start = app.scenario_index.saturating_sub(32).min(
@@ -440,7 +723,7 @@ fn selector_rows(app: &App) -> SelectorRows {
                     } else {
                         s.outcome.to_string()
                     };
-                    (format!("{}/{} {word}", s.profile, s.scenario), word)
+                    (format!("{}/{}", s.profile, s.scenario), word)
                 })
                 .collect::<Vec<_>>()
         })
@@ -459,7 +742,7 @@ fn selector_rows(app: &App) -> SelectorRows {
                     } else {
                         s.outcome.to_string()
                     };
-                    (format!("{} {word}", projection(&s.name, 256)), word)
+                    (projection(&s.name, 256), word)
                 })
                 .collect::<Vec<_>>()
         })
@@ -471,56 +754,54 @@ fn selector_rows(app: &App) -> SelectorRows {
         stages,
     }
 }
-fn selectors(frame: &mut Frame, app: &App, area: Rect, narrow: bool, rows: SelectorRows) {
-    let parts = Layout::default()
-        .direction(if narrow {
-            Direction::Horizontal
-        } else {
-            Direction::Vertical
-        })
-        .constraints(if narrow {
-            // Side by side in the stacked strip: scenarios get what their
-            // longest row needs, within 25%..35%, and stages (never less than
-            // the former 65%) the rest.
-            let longest = rows
-                .scenarios
-                .iter()
-                .map(|(text, _)| Span::raw(safe_text(text)).width())
-                .max()
-                .unwrap_or(0);
-            let needed = u16::try_from(longest + 6).unwrap_or(u16::MAX);
-            let (low, high) = (area.width / 4, area.width * 35 / 100);
-            [
-                Constraint::Length(needed.clamp(low, high.max(low))),
-                Constraint::Min(1),
-            ]
-        } else {
-            [Constraint::Percentage(35), Constraint::Percentage(65)]
-        })
-        .split(area);
-    fn list(rows: &[(String, String)]) -> Vec<(String, &str)> {
-        rows.iter().map(|(t, w)| (t.clone(), w.as_str())).collect()
-    }
-    let scenarios = theme::status_list(
-        frame,
-        parts[0],
-        theme::panel("Scenarios", app.focus == Focus::Scenario),
-        list(&rows.scenarios),
-        app.scenario_index.saturating_sub(rows.scenario_start),
-    );
-    let stages = theme::status_list(
-        frame,
-        parts[1],
-        theme::panel("Stages", app.focus == Focus::Stage),
-        list(&rows.stages),
-        app.stage_index.saturating_sub(rows.stage_start),
-    );
+fn selectors(frame: &mut Frame, app: &App, panes: [Pane; 2], rows: SelectorRows, look: Look) {
+    let report = app.report.as_ref();
+    let lists = [
+        (
+            "Scenarios",
+            report.map_or(0, |r| r.scenarios.len()),
+            Focus::Scenario,
+            &rows.scenarios,
+            rows.scenario_start,
+            app.scenario_index,
+        ),
+        (
+            "Stages",
+            app.scenario().map_or(0, |s| s.stages.len()),
+            Focus::Stage,
+            &rows.stages,
+            rows.stage_start,
+            app.stage_index,
+        ),
+    ];
+    let [scenarios, stages] = std::array::from_fn(|i| {
+        let (title, count, focus, rows, start, selected) = lists[i];
+        let focused = app.focus == focus;
+        let (head, body) = panes[i].parts(look);
+        frame.render_widget(
+            chrome::heading(title, &count.to_string(), focused, look),
+            head,
+        );
+        let drawn = theme::rows(
+            frame,
+            panes[i],
+            body,
+            theme::status_rows(rows, look),
+            selected.saturating_sub(start),
+            focused,
+            look,
+        );
+        ListHit::drawn(start, drawn)
+    });
     let mut hits = app.hits.borrow_mut();
-    hits.scenarios = Some(ListHit::drawn(rows.scenario_start, scenarios));
-    hits.stages = Some(ListHit::drawn(rows.stage_start, stages));
+    hits.scenarios = Some(scenarios);
+    hits.stages = Some(stages);
 }
-fn evidence(frame: &mut Frame, app: &App, area: Rect) {
-    let parts = Layout::vertical([Constraint::Length(1), Constraint::Min(1)]).split(area);
+/// The evidence tabs head the record list; the selected record is below.
+fn evidence_panes(frame: &mut Frame, app: &App, records: Pane, detail: Pane, look: Look) {
+    let focused = app.focus == Focus::Evidence;
+    let (head, _) = records.parts(look);
+    let head = tab_row(frame, head, focused, look);
     let counts = app.viewport.borrow_mut().tab_counts(app);
     let filtered = !app.filter.is_empty();
     let active = app.evidence_len();
@@ -548,38 +829,62 @@ fn evidence(frame: &mut Frame, app: &App, area: Rect) {
     });
     let mut titles = titles.collect::<Vec<_>>();
     // Preserve the filtered count on the active tab before hiding neighbours.
-    if titles.iter().map(|t| t.width() + 3).sum::<usize>() > area.width as usize + 1 {
+    if titles.iter().map(|t| t.width() + 3).sum::<usize>() > head.width as usize + 1 {
         for (i, title) in titles.iter_mut().enumerate() {
             if i != app.tab.index() {
                 title.spans.truncate(1);
             }
         }
     }
-    app.hits.borrow_mut().tabs = theme::tabs(frame, parts[0], titles, app.tab.index())
+    app.hits.borrow_mut().tabs = theme::tabs(frame, head, titles, app.tab.index())
         .into_iter()
         .map(|(rect, i)| (rect, Tab::ALL[i]))
         .collect();
-    record_panes(frame, app, parts[1], app.focus == Focus::Evidence);
+    record_panes(frame, app, records, detail, focused, look);
+}
+/// Where tab titles go in a heading row. Titles bring a column of padding of
+/// their own, so they start one column early to line up with the text below.
+pub(super) fn tab_row(frame: &mut Frame, head: Rect, focused: bool, look: Look) -> Rect {
+    if look.filled {
+        let by = look.pad.min(1).min(head.x);
+        return Rect {
+            x: head.x - by,
+            width: head.width + by,
+            ..head
+        };
+    }
+    if !focused || head.width < 4 {
+        return head;
+    }
+    frame.render_widget(Span::styled("▶", theme::accent()), head);
+    Rect {
+        x: head.x + 1,
+        width: head.width - 1,
+        ..head
+    }
 }
 /// All strings in outer chrome are bounded before interpolation/sanitization.
 pub(super) fn projection(text: &str, bytes: usize) -> String {
     super::evidence::Record::Text(text).summary(bytes)
 }
-pub(super) fn record_panes(frame: &mut Frame, app: &App, area: Rect, focused: bool) {
+/// Rows the record list has loaded for a detail pane of this text width.
+pub(super) fn record_count(app: &App, width: u16) -> usize {
     let mut view = app.viewport.borrow_mut();
-    view.update(app, Some(area.width));
+    view.update(app, Some(width));
+    view.rows.len()
+}
+/// The record list below a heading the caller draws, and the selected record.
+pub(super) fn record_panes(
+    frame: &mut Frame,
+    app: &App,
+    records: Pane,
+    detail: Pane,
+    focused: bool,
+    look: Look,
+) {
+    let mut view = app.viewport.borrow_mut();
     let count = view.len(app);
     let selected = app.evidence_index.min(count.saturating_sub(1));
-    // The list takes what its loaded rows need (at least 3, at most about half),
-    // and the selected detail takes the rest.
-    let rows_needed = count.clamp(1, view.rows.len().max(1)) as u16 + 2;
-    let list_height = rows_needed.clamp(3, (area.height.saturating_sub(2) / 2).max(3));
-    let regions = Layout::vertical([
-        Constraint::Length(list_height),
-        Constraint::Min(1),
-        Constraint::Length(2),
-    ])
-    .split(area);
     // Flattening is restricted to <=64 already bounded projections. The selected
     // detail retains every newline and is separately chunked without elision.
     // Highlighting scans only these bounded rows and the one visible chunk.
@@ -587,31 +892,34 @@ pub(super) fn record_panes(frame: &mut Frame, app: &App, area: Rect, focused: bo
     let rows = view
         .rows
         .iter()
-        .enumerate()
-        .map(|(i, row)| {
-            theme::row(
+        .map(|row| {
+            (
+                None,
                 theme::highlighted(row.text.replace('\n', " | "), &needle),
-                i + view.start == selected,
             )
         })
         .collect::<Vec<_>>();
-    let mut state = ListState::default().with_selected(Some(selected.saturating_sub(view.start)));
-    let block = theme::panel("Records — Home/End select", focused);
-    let records = (block.inner(regions[0]), rows.len());
-    frame.render_stateful_widget(List::new(rows).block(block), regions[0], &mut state);
+    let (_, body) = records.parts(look);
+    let drawn = theme::rows(
+        frame,
+        records,
+        body,
+        rows,
+        selected.saturating_sub(view.start),
+        focused,
+        look,
+    );
     {
         let mut hits = app.hits.borrow_mut();
-        hits.records = Some(ListHit::drawn(
-            view.start,
-            (records.0, state.offset(), records.1),
-        ));
-        hits.scroll = Some(regions[1]);
+        hits.records = Some(ListHit::drawn(view.start, drawn));
+        hits.scroll = Some(detail.outer);
     }
-    let title = format!(
-        "Detail — record {} / {}",
-        if count == 0 { 0 } else { selected + 1 },
-        count
+    let note = format!(
+        "record {} of {count}",
+        if count == 0 { 0 } else { selected + 1 }
     );
+    let (head, rest) = detail.parts(look);
+    frame.render_widget(chrome::heading("Detail", &note, false, look), head);
     // Same line split as `Text::from(&str)`, so wrapping and scroll bounds match.
     let body = if needle.is_empty() {
         Text::from(view.body.as_str())
@@ -623,17 +931,20 @@ pub(super) fn record_panes(frame: &mut Frame, app: &App, area: Rect, focused: bo
                 .collect::<Vec<_>>(),
         )
     };
-    let detail = Paragraph::new(body)
-        .block(theme::plain_panel(&title, focused))
-        .wrap(Wrap { trim: false });
-    let inner = theme::plain_panel(&title, focused).inner(regions[1]);
-    let maximum = detail
-        .line_count(inner.width)
-        .saturating_sub(inner.height as usize)
+    let body = Paragraph::new(body).wrap(Wrap { trim: false });
+    let label =
+        Paragraph::new(Span::styled(view.label.clone(), theme::dim())).wrap(Wrap { trim: false });
+    let label_height = label.line_count(rest.width.max(1)).clamp(1, 2) as u16;
+    let [text, _, foot] = Layout::vertical([
+        Constraint::Min(1),
+        Constraint::Length(look.tall.into()),
+        Constraint::Length(label_height),
+    ])
+    .areas(rest);
+    let maximum = body
+        .line_count(text.width.max(1))
+        .saturating_sub(text.height as usize)
         .min(u16::MAX as usize) as u16;
-    frame.render_widget(detail.scroll((view.scroll.min(maximum), 0)), regions[1]);
-    frame.render_widget(
-        Paragraph::new(Span::styled(view.label.clone(), theme::dim())).wrap(Wrap { trim: false }),
-        regions[2],
-    );
+    frame.render_widget(body.scroll((view.scroll.min(maximum), 0)), text);
+    frame.render_widget(label, foot);
 }

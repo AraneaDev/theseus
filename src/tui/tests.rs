@@ -195,9 +195,9 @@ fn terminal_worker_error_overrides_cached_passed_and_failed_results() {
                 .map(|cell| cell.symbol())
                 .collect();
             for expected in [
-                // Outcome once, coloured by glyph; run id dimmed in the title.
-                "… incomplete  │ ".to_string(),
-                " run cached-before-final-save ".to_string(),
+                // Outcome once, coloured by glyph; run id at the right.
+                "… incomplete   ".to_string(),
+                "run cached-before-final-save ".to_string(),
                 "final persistence failed".to_string(),
                 root.join("report.json").display().to_string(),
                 format!("theseus cleanup {}", crate::shell::path_argument(&root)),
@@ -244,14 +244,13 @@ fn live_header_names_the_running_stage_and_elapsed_time_then_freezes() {
     );
     // The executing scenario reads "running", not its provisional outcome.
     assert!(screen.contains("▸   user/upgrade running"), "{screen}");
-    // Narrow terminals give the activity its own header line, kept whole.
+    // Narrow terminals keep the activity whole; the counts move below it.
     let narrow = rows(&app, 80, 30);
     assert!(
-        narrow[2].contains("user/upgrade · configure  1:15"),
+        narrow[0].contains("user/upgrade · configure  1:15") && narrow[1].contains("skipped 0"),
         "{}",
         narrow.join("\n")
     );
-    assert!(narrow[0].ends_with('┐') && narrow[3].starts_with('└'));
     app.active = false;
     app.run_elapsed = Some(Duration::from_secs(80));
     let screen = rows(&app, 140, 30).join("\n");
@@ -309,17 +308,18 @@ fn selector_column_fits_the_longest_row_within_bounds_and_narrow_stays_stacked()
         .find(|row| row.contains("base_installed:after_checks passed"))
         .expect("full stage row is visible");
     assert!(
-        stage.starts_with("│✓ > base_installed:after_checks passed"),
+        stage.starts_with("│ ✓ > base_installed:after_checks passed"),
         "{stage}"
     );
     // At most 45% of the width, so the detail keeps the rest.
-    let border = wide[3].chars().position(|c| c == '┓').expect("border");
-    assert!(border < 54, "{}", wide[3]);
+    let top = &wide[2];
+    let border = top.chars().position(|c| c == '┬').expect("border");
+    assert!(border < 54, "{top}");
     let narrow = rows(&app, 80, 30);
     assert!(
         narrow
             .iter()
-            .any(|row| row.contains("Scenarios") && row.contains("Stages")),
+            .any(|row| row.contains("SCENARIOS") && row.contains("STAGES")),
         "{}",
         narrow.join("\n")
     );
@@ -536,3 +536,6 @@ fn active_run_header_says_running_not_a_provisional_outcome() {
 
 #[path = "ux_tests.rs"]
 mod ux;
+
+#[path = "house_tests.rs"]
+mod house;

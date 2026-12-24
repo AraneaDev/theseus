@@ -1,13 +1,18 @@
 //! Shared presentation vocabulary: status glyphs, focus chrome and key hints.
 //! Every caller passes text that is already bounded; this module sanitizes it.
-use super::safe_text;
+use super::{
+    chrome::{Look, Pane},
+    safe_text,
+};
 use ratatui::{
     Frame,
     buffer::Buffer,
     layout::{Constraint, Flex, Layout, Rect},
     style::{Color, Modifier, Style},
     text::{Line, Span},
-    widgets::{Block, BorderType, Clear, List, ListItem, ListState, Paragraph, Tabs, Wrap},
+    widgets::{
+        Block, BorderType, Clear, List, ListItem, ListState, Padding, Paragraph, Tabs, Wrap,
+    },
 };
 use std::{
     ffi::OsStr,
@@ -21,7 +26,7 @@ fn no_color_requested(value: Option<&OsStr>) -> bool {
     value.is_some_and(|v| !v.is_empty())
 }
 pub(super) fn init_color() {
-    no_color();
+    FILL.get_or_init(|| truecolor(&COLORTERM) && !no_color());
 }
 pub(super) fn no_color() -> bool {
     *NO_COLOR.get_or_init(|| no_color_requested(std::env::var_os("NO_COLOR").as_deref()))
@@ -55,14 +60,21 @@ pub(super) fn strip_colour(buffer: &mut Buffer) {
 struct Palette {
     mint: Color,
     lavender: Color,
+    warning: Color,
+    quiet: Color,
     selected: Style,
+}
+fn truecolor(colorterm: &str) -> bool {
+    colorterm.eq_ignore_ascii_case("truecolor") || colorterm.eq_ignore_ascii_case("24bit")
 }
 fn palette(colorterm: &str) -> Palette {
     let bold = Style::default().add_modifier(Modifier::BOLD);
-    if colorterm.eq_ignore_ascii_case("truecolor") || colorterm.eq_ignore_ascii_case("24bit") {
+    if truecolor(colorterm) {
         Palette {
             mint: Color::Rgb(59, 255, 158),
             lavender: Color::Rgb(184, 168, 255),
+            warning: Color::Rgb(229, 192, 123),
+            quiet: Color::Rgb(116, 128, 138),
             selected: bold
                 .fg(Color::Rgb(237, 243, 246))
                 .bg(Color::Rgb(22, 53, 45)),
@@ -71,12 +83,49 @@ fn palette(colorterm: &str) -> Palette {
         Palette {
             mint: Color::LightGreen,
             lavender: Color::LightMagenta,
+            warning: Color::Yellow,
+            quiet: Color::DarkGray,
             selected: bold,
         }
     }
 }
-static PALETTE: LazyLock<Palette> =
-    LazyLock::new(|| palette(&std::env::var("COLORTERM").unwrap_or_default()));
+static COLORTERM: LazyLock<String> =
+    LazyLock::new(|| std::env::var("COLORTERM").unwrap_or_default());
+static PALETTE: LazyLock<Palette> = LazyLock::new(|| palette(&COLORTERM));
+/// Whether panes are told apart by their fill. Without the full palette there
+/// is no shade to spare, so there lines do it. Resolved once at startup by
+/// `init_color`; anything drawn without that uses lines.
+static FILL: OnceLock<bool> = OnceLock::new();
+#[cfg(not(test))]
+pub(super) fn filled() -> bool {
+    FILL.get().copied().unwrap_or(false)
+}
+#[cfg(test)]
+thread_local! {
+    /// Tests choose the look themselves, whatever terminal runs them.
+    pub(super) static FILLED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+#[cfg(test)]
+pub(super) fn filled() -> bool {
+    FILLED.get()
+}
+/// Panel colours, used only when `filled`. The text colour comes along: the
+/// terminal's own may be dark.
+pub(super) fn panel_fill() -> Style {
+    Style::default()
+        .fg(Color::Rgb(213, 217, 224))
+        .bg(Color::Rgb(25, 29, 38))
+}
+/// Text that sits deeper than its panel: commands and the raw editor.
+pub(super) fn sunken() -> Style {
+    if filled() {
+        Style::default().bg(SUNKEN)
+    } else {
+        Style::default()
+    }
+}
+const RAISED: Color = Color::Rgb(34, 42, 53);
+pub(super) const SUNKEN: Color = Color::Rgb(16, 20, 26);
 pub(super) fn mint() -> Style {
     tone(PALETTE.mint)
 }
@@ -84,23 +133,95 @@ pub(super) fn secondary() -> Style {
     tone(PALETTE.lavender)
 }
 pub(super) fn selected_text() -> Style {
-    paint(PALETTE.selected, !no_color())
+    if filled() {
+        palette("truecolor").selected
+    } else {
+        paint(PALETTE.selected, !no_color())
+    }
 }
 
-// Apply the row style before rendering spans so search hits keep their colour.
-pub(super) fn row(mut line: Line<'static>, selected: bool) -> ListItem<'static> {
-    let marker = if selected {
-        Span::styled("> ", accent())
+/// One list row. With fills the selected row carries a bar at the pane's edge,
+/// mint in the focused pane; with lines it carries a marker. The row style is
+/// applied before the spans render, so search hits keep their colour.
+fn row(
+    mark: Option<(&'static str, Color)>,
+    mut line: Line<'static>,
+    selected: bool,
+    focused: bool,
+    look: Look,
+) -> ListItem<'static> {
+    let mark = mark.map(|(glyph, color)| Span::styled(format!("{glyph} "), tone(color)));
+    let lead = if look.filled {
+        let pad = " ".repeat(look.pad.saturating_sub(1).into());
+        let bar = match (selected, focused) {
+            (true, true) => Span::styled("▌", mint()),
+            (true, false) => Span::styled("▌", dim()),
+            _ => Span::raw(" "),
+        };
+        [Some(bar), Some(Span::raw(pad)), mark]
+    } else if selected {
+        [mark, Some(Span::styled("> ", accent())), None]
     } else {
-        Span::raw("  ")
+        [mark, Some(Span::raw("  ")), None]
     };
-    line.spans.insert(0, marker);
+    line.spans.splice(0..0, lead.into_iter().flatten());
     let item = ListItem::new(line);
     if selected {
         item.style(selected_text())
     } else {
         item
     }
+}
+/// Draw one-line rows in a pane's `body`. Returns the drawn rows: their area,
+/// the first visible row and the row count.
+pub(super) fn rows(
+    frame: &mut Frame,
+    pane: Pane,
+    body: Rect,
+    rows: Vec<(Option<(&'static str, Color)>, Line<'static>)>,
+    selected: usize,
+    focused: bool,
+    look: Look,
+) -> (Rect, usize, usize) {
+    let count = rows.len();
+    // With fills the selection runs from edge to edge, while text keeps clear
+    // of the right edge.
+    let area = if look.filled {
+        Rect {
+            x: pane.outer.x,
+            width: pane.outer.width,
+            ..body
+        }
+    } else {
+        body
+    };
+    let text = Rect {
+        width: body.right().saturating_sub(area.x),
+        ..area
+    };
+    let items = rows
+        .into_iter()
+        .enumerate()
+        .map(|(i, (mark, line))| row(mark, line, i == selected, focused, look));
+    let mut state = ListState::default().with_selected(Some(selected));
+    frame.render_stateful_widget(List::new(items), text, &mut state);
+    let at = selected.saturating_sub(state.offset());
+    if look.filled && focused && count == 0 && !area.is_empty() {
+        // No row to select, so only the bar says where the keys go.
+        frame.buffer_mut()[(area.x, area.y)]
+            .set_symbol("▌")
+            .set_style(mint());
+    }
+    if look.filled && selected < count && at < area.height.into() {
+        let rest = Rect::new(
+            text.right(),
+            area.y + at as u16,
+            area.right() - text.right(),
+            1,
+        );
+        frame.buffer_mut().set_style(rest, selected_text());
+    }
+    (area, state.offset(), count)
 }
 
 /// One glyph and colour per status word, so truncated rows still show status.
@@ -109,13 +230,13 @@ pub(super) fn status(word: &str) -> (&'static str, Color) {
         "passed" | "succeeded" | "equivalent" | "Equivalent" | "expected_failure"
         | "expected_rejection" => ("✓", PALETTE.mint),
         "failed" | "timed_out" | "error" | "Different" | "different" => ("✗", Color::Red),
-        "review" => ("!", Color::Yellow),
+        "review" => ("!", PALETTE.warning),
         "incomplete" => ("…", PALETTE.lavender),
         "running" => ("▸", PALETTE.mint),
-        "pending" | "Unknown" | "unknown" => ("…", Color::DarkGray),
+        "pending" | "Unknown" | "unknown" => ("…", PALETTE.quiet),
         "cancelled" | "interrupted" => ("⊘", Color::Magenta),
-        "skipped" => ("–", Color::DarkGray),
-        _ => ("·", Color::DarkGray),
+        "skipped" => ("–", PALETTE.quiet),
+        _ => ("·", PALETTE.quiet),
     }
 }
 
@@ -134,69 +255,49 @@ pub(super) fn status_word(word: &str, bold: bool) -> Span<'static> {
 }
 
 pub(super) fn dim() -> Style {
-    tone(Color::DarkGray)
+    tone(PALETTE.quiet)
+}
+pub(super) fn warning() -> Style {
+    tone(PALETTE.warning)
 }
 pub(super) fn accent() -> Style {
     mint().add_modifier(Modifier::BOLD)
 }
 
-/// Focused selectors get a marker, bold title and thick border, not only colour.
-pub(super) fn panel(title: &str, focused: bool) -> Block<'static> {
-    if focused {
-        plain_panel(&format!("▶ {title}"), true).border_type(BorderType::Thick)
-    } else {
-        plain_panel(title, false)
-    }
+/// Whether a selector row spells its status out: where the glyph has no colour
+/// to lean on, and for a status that shares its glyph with a more usual one.
+pub(super) fn names_status(word: &str, look: Look) -> bool {
+    !look.filled
+        || !matches!(
+            word,
+            "passed"
+                | "failed"
+                | "review"
+                | "incomplete"
+                | "running"
+                | "skipped"
+                | "Equivalent"
+                | "equivalent"
+                | "Different"
+                | "different"
+        )
 }
-
-/// A focused pane whose plain corners stay stable for terminal harnesses.
-pub(super) fn plain_panel(title: &str, focused: bool) -> Block<'static> {
-    Block::bordered()
-        .title(Span::styled(
-            safe_text(title),
-            if focused { accent() } else { mint() },
-        ))
-        .border_style(if focused { mint() } else { dim() })
-}
-
-/// A one-line-per-row selector with a status glyph column left of the selection
-/// marker. Row text is flattened so the glyph column stays aligned. Returns
-/// the drawn rows: their area, the first visible row and the row count.
-pub(super) fn status_list(
-    frame: &mut Frame,
-    area: Rect,
-    block: Block<'static>,
-    rows: Vec<(String, &str)>,
-    selected: usize,
-) -> (Rect, usize, usize) {
-    let count = rows.len();
-    let inner = block.inner(area);
-    frame.render_widget(block, area);
-    let columns = Layout::horizontal([Constraint::Length(2), Constraint::Min(1)]).split(inner);
-    let (glyphs, rows): (Vec<_>, Vec<_>) = rows
-        .into_iter()
-        .enumerate()
-        .map(|(i, (text, word))| {
-            let (glyph, color) = status(word);
-            (
-                (glyph, color),
-                row(
-                    Line::raw(safe_text(&text.replace(['\n', '\r'], " "))),
-                    i == selected,
-                ),
-            )
+/// Selector rows led by their status glyph.
+pub(super) fn status_rows(
+    rows: &[(String, String)],
+    look: Look,
+) -> Vec<(Option<(&'static str, Color)>, Line<'static>)> {
+    rows.iter()
+        .map(|(name, word)| {
+            let text = if names_status(word, look) {
+                format!("{name} {word}")
+            } else {
+                name.clone()
+            };
+            let text = safe_text(&text.replace(['\n', '\r'], " "));
+            (Some(status(word)), Line::raw(text))
         })
-        .unzip();
-    let mut state = ListState::default().with_selected(Some(selected));
-    frame.render_stateful_widget(List::new(rows), columns[1], &mut state);
-    let lines = glyphs
-        .into_iter()
-        .skip(state.offset())
-        .take(columns[0].height as usize)
-        .map(|(glyph, color)| Line::styled(glyph, tone(color)))
-        .collect::<Vec<_>>();
-    frame.render_widget(Paragraph::new(lines), columns[0]);
-    (inner, state.offset(), count)
+        .collect()
 }
 
 /// Keep the active tab in view. Return original indices for pointer events.
@@ -231,7 +332,11 @@ pub(super) fn tabs(
     frame.render_widget(
         Tabs::new(titles)
             .select(active - start)
-            .divider(Span::styled("│", dim()))
+            .divider(if filled() {
+                Span::raw(" ")
+            } else {
+                Span::styled("│", dim())
+            })
             .highlight_style(accent().add_modifier(Modifier::UNDERLINED)),
         area,
     );
@@ -307,7 +412,7 @@ fn footer_line(status: &str, hints: &[Hint], width: u16) -> Line<'static> {
     let prefix = if status.is_empty() {
         String::new()
     } else {
-        format!("{status} | ")
+        format!("{status}{}", if filled() { "   " } else { " | " })
     };
     let mut kept = hints
         .iter()
@@ -332,11 +437,19 @@ fn footer_line(status: &str, hints: &[Hint], width: u16) -> Line<'static> {
     )];
     for (i, h) in kept.iter().enumerate() {
         if i > 0 {
-            spans.push(Span::styled(" · ", secondary()));
+            spans.push(if filled() {
+                Span::raw("   ")
+            } else {
+                Span::styled(" · ", dim())
+            });
         }
         spans.push(Span::styled(h.key, accent()));
         spans.push(Span::raw(" "));
-        spans.push(Span::raw(h.label));
+        spans.push(if filled() {
+            Span::styled(h.label, dim())
+        } else {
+            Span::raw(h.label)
+        });
     }
     Line::from(spans)
 }
@@ -389,11 +502,19 @@ pub(super) fn help(frame: &mut Frame, hints: &[Hint], scroll: &std::cell::Cell<u
     let height = rows.saturating_add(2).min(area.height);
     let max = rows.saturating_sub(height.saturating_sub(2));
     scroll.set(scroll.get().min(max));
-    let mut block = Block::bordered()
-        .title(Span::styled(HELP_TITLE, accent()))
-        .border_type(BorderType::Thick)
-        .border_style(mint())
-        .padding(ratatui::widgets::Padding::horizontal(1));
+    let mut block = if filled() {
+        // Same size as the frame it replaces, a shade above the panels.
+        Block::new()
+            .style(panel_fill().bg(RAISED))
+            // The scroll note takes the bottom row when there is one.
+            .padding(Padding::new(2, 2, 0, u16::from(max == 0)))
+    } else {
+        Block::bordered()
+            .border_type(BorderType::Thick)
+            .border_style(mint())
+            .padding(Padding::horizontal(1))
+    }
+    .title(Span::styled(HELP_TITLE, accent()));
     if max > 0 {
         block = block.title_bottom(Span::styled(" ↑↓ scroll ", secondary()));
     }
@@ -538,10 +659,17 @@ mod tests {
     fn selection_spans_the_row_and_preserves_search_hits() {
         use ratatui::widgets::Widget;
         let area = Rect::new(0, 0, 20, 2);
+        let look = Look::new(area, false);
         let mut buffer = Buffer::empty(area);
         List::new([
-            row(highlighted("log hit".into(), &needle("hit")), true),
-            row(Line::raw("other"), false),
+            row(
+                None,
+                highlighted("log hit".into(), &needle("hit")),
+                true,
+                true,
+                look,
+            ),
+            row(None, Line::raw("other"), false, true, look),
         ])
         .render(area, &mut buffer);
         assert_eq!(buffer[(0, 0)].symbol(), ">");

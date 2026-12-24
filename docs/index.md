@@ -16,9 +16,9 @@ hero:
 ---
 
 <div class="kn-frame">
-<img src="./images/tui-report.svg" alt="Theseus shows the stages of an interrupted rollback and the selected evidence record.">
+<img src="./images/hero.gif" width="1920" height="1080" alt="A recorded session: the recipe preview, a live run of four scenarios, then the files one stage left behind.">
 </div>
-<div class="kn-caption">The report links each stage to its recorded evidence. Use it to distinguish a failed check from an interrupted run.</div>
+<div class="kn-caption">A real run of the standalone example. The report links each stage to its recorded evidence. Use it to distinguish a failed check from an interrupted run.</div>
 
 ## Preview the standalone example
 
@@ -30,10 +30,10 @@ theseus validate
 theseus
 ```
 
-![The workbench preview shows the selected profile, scenario, environment and planned steps](./images/tui-preview.svg)
+![The workbench preview with the planned steps in the middle, the selection and container on the left, and the environment on the right](./images/tui-preview.svg)
 
 1. Press `p` to choose a profile and `s` to cycle through scenarios. Start with a clean install.
-2. Check the **Will run** line and the environment in the [workbench](./guides/workbench.md). The preview waits for you to press `r` before executing the selection.
+2. Check **Will run** and the environment in the [workbench](./guides/workbench.md). The preview waits for you to press `r` before executing the selection.
 3. Repeat with the upgrade scenario. Follow the [first run](./get-started/first-run.md) to compare the executable version and retained data after each stage.
 
 ## What happens if the upgrade stops midway?

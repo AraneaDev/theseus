@@ -13,7 +13,8 @@ fn key(app: &mut App, code: KeyCode) {
     input(app, KeyEvent::new(code, KeyModifiers::NONE));
 }
 fn screen(app: &App) -> String {
-    screen_width(app, 160)
+    // Wide enough for one whole stored chunk beside the side panels.
+    screen_width(app, 224)
 }
 fn screen_width(app: &App, width: u16) -> String {
     let mut terminal = Terminal::new(TestBackend::new(width, 60)).unwrap();
@@ -279,11 +280,11 @@ fn narrow_selected_heading(app: &App, height: u16) -> (String, String) {
         .collect::<Vec<_>>();
     let first = lines
         .iter()
-        .position(|line| line.contains("Selected cell"))
+        .position(|line| line.contains("SELECTED CELL"))
         .unwrap();
     let last = lines[first + 1..]
         .iter()
-        .position(|line| line.starts_with('└'))
+        .position(|line| line.starts_with(['├', '└']))
         .unwrap()
         + first
         + 1;

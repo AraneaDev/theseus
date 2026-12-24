@@ -1,3 +1,4 @@
+use super::theme::{Group, Hint, REQUIRED, hint};
 use crate::preview::MAX_DRAFT_BYTES;
 use anyhow::{Result, ensure};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -172,6 +173,12 @@ impl Row {
     }
 }
 
+/// The editor's own keys. `?` is text here, so there is no help hint.
+pub(super) const HINTS: [Hint; 3] = [
+    hint(Group::Editing, "CtrlT", "test", REQUIRED),
+    hint(Group::Editing, "CtrlS", "save", REQUIRED),
+    hint(Group::Editing, "Esc", "close", REQUIRED),
+];
 impl Editor {
     pub(super) fn new(text: String) -> Result<Self> {
         ensure!(text.len() <= MAX_DRAFT_BYTES, "draft exceeds 1 MiB");
@@ -341,6 +348,14 @@ impl Editor {
     /// Draws only visible logical lines. Offsets are interior presentation state
     /// so the caller can render from `&App` without cloning the source buffer.
     pub(super) fn draw(&self, frame: &mut Frame, area: Rect, source: &str, dirty: bool) {
+        self.draw_text(frame, area, source, dirty);
+        if area.height > 2 {
+            let row = Rect::new(area.x, area.y + area.height - 1, area.width, 1);
+            frame.render_widget(super::theme::footer("", &HINTS, area.width), row);
+        }
+    }
+    /// `draw` without its key hints; their row stays empty.
+    pub(super) fn draw_text(&self, frame: &mut Frame, area: Rect, source: &str, dirty: bool) {
         if area.width == 0 || area.height == 0 {
             return;
         }
@@ -389,16 +404,8 @@ impl Editor {
                 draw_row(frame, area.x, area.y + 2, width, &self.diagnostic);
             }
         }
-        if area.height > 2 {
-            use super::theme::{Group, REQUIRED, footer, hint};
-            let hints = [
-                hint(Group::Editing, "CtrlT", "test", REQUIRED),
-                hint(Group::Editing, "CtrlS", "save", REQUIRED),
-                hint(Group::Editing, "Esc", "close", REQUIRED),
-            ];
-            let row = Rect::new(area.x, area.y + area.height - 1, area.width, 1);
-            frame.render_widget(footer("", &hints, area.width), row);
-        }
+        let body = Rect::new(area.x, body_y, area.width, body_height as u16);
+        frame.buffer_mut().set_style(body, super::theme::sunken());
         let current = view.line_index.checked_sub(view.top);
         for (row, segments) in view.rows.iter().enumerate() {
             let y = body_y + row as u16;
@@ -406,9 +413,9 @@ impl Editor {
             if view.gutter > 0 {
                 let number = format!("{:>w$} ", view.top + row + 1, w = view.gutter - 1);
                 let style = if current == Some(row) {
-                    Style::default().fg(Color::Yellow)
+                    super::theme::warning()
                 } else {
-                    Style::default().fg(Color::DarkGray)
+                    super::theme::dim()
                 };
                 x = frame
                     .buffer_mut()

@@ -143,13 +143,13 @@ class CurrentDetailOracle(unittest.TestCase):
         from terminal_screen import Screen
         session = McpSession.__new__(McpSession)
         session.screen = Screen(8, 60)
-        session.screen.feed(('\x1b[2J\x1b[1;1HRecords: hello_v2\x1b[2;1H┌Detail — record 1 / 1' + '─'*36 + '┐' +
-                             '\x1b[3;1H│independent typed stdio' + ' '*34 + '│' +
+        session.screen.feed(('\x1b[2J\x1b[1;1H│hello_v2\x1b[2;1H│DETAIL  record 1 of 1' + ' '*37 + '│' +
+                             '\x1b[3;1H│independent typed stdio' + ' '*35 + '│' +
                              '\x1b[4;1H│discovery hello_v1' + ' '*40 + '│' +
                              '\x1b[5;1H└' + '─'*58 + '┘').encode())
         self.assertTrue(session.detail_contains('independent typed stdio discovery hello_v1'))
         self.assertFalse(session.detail_contains('hello_v2'))
-        session.screen.feed(b'\x1b[2J\x1b[1;1HRecords: hello_v1')
+        session.screen.feed(b'\x1b[2J\x1b[1;1Hhello_v1')
         self.assertFalse(session.detail_contains('hello_v1'))
 
 if __name__ == '__main__':

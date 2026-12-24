@@ -26,7 +26,8 @@ if case == 'comparison':
 else:
     assert len(document['scenarios'][0]['stages'][0]['snapshots'][0]['entries']) == 70_001
 
-native = NativeSession(binary, [command, str(root), '--no-animation'], evidence, environment, 60, 180)
+# Wide enough for one whole stored chunk beside the side panels.
+native = NativeSession(binary, [command, str(root), '--no-animation'], evidence, environment, 60, 224)
 proc = native
 attributes = native.modes['before']
 screen, raw = native.output.screen, native.output.data
@@ -72,12 +73,12 @@ HOME, END = b'\x1b[H', b'\x1b[F'
 PGUP, PGDN = b'\x1b[5~', b'\x1b[6~'
 CTRLHOME, CTRLEND = b'\x1b[1;5H', b'\x1b[1;5F'
 try:
-    expect('Records')
+    expect('DETAIL  record')
     assert native.modes["raw"]
     if case == 'report':
         key(b'\t\t\x1b[C\x1b[C')  # scenario -> stage -> evidence; Files
         key(END)
-        expect('record 70002 / 70002')
+        expect('record 70002 of 70002')
         expect('file-69999')
         snapshot('metadata-last-past-u16')
         key(b']]]' + PGDN)  # the tail can sit below the fold of a narrower detail pane
@@ -90,11 +91,11 @@ try:
         expect('DETAIL_TAIL')
         filtered('file-')  # 70k matches exceed the 65536 cached-match bound
         key(END)
-        expect('record 70000 / 70000')
+        expect('record 70000 of 70000')
         expect('file-69999')
         snapshot('filter-cache-overflow-last')
         filtered('file-69999', b'\x1b')
-        expect('record 1 / 1')
+        expect('record 1 of 1')
         snapshot('sparse-last-filter')
         filtered('')
         key(b'\x1b[C\x1b[C')  # Files -> Commands -> Logs
@@ -151,7 +152,7 @@ try:
         snapshot('comparison-full-unicode-change')
         filtered('SOURCE_TAIL', b'\x1b')
         expect('SOURCE_TAIL')
-        expect('record 1 / 2')
+        expect('record 1 of 2')
         snapshot('comparison-source-over-512')
         filtered('Complete evidence')
         expect('theseus comparison')

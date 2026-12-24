@@ -49,7 +49,7 @@ class Session:
             saved.mkdir()
             shutil.copyfile(args[1], saved / 'report.json')
             args = ('report', str(saved), *args[2:])
-        environment = {**os.environ, 'TERM': term}
+        environment = {**os.environ, 'TERM': term, 'COLORTERM': ''}
         if cached_error:
             # Fixed native peer waits for an explicit complete release record.
             self.gate = self.root / 'prepare-gate'

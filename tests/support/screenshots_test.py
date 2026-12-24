@@ -8,6 +8,7 @@ import importlib.util
 import pathlib
 import sys
 import unittest
+from unittest import mock
 import xml.etree.ElementTree as ET
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -74,7 +75,7 @@ class RenderTest(unittest.TestCase):
         self.assertIn('&lt;a &amp; &quot;b&quot;&gt;', svg)
         texts = [''.join(t.itertext()) for t in root.iter(SVG_NS + 'text')]
         self.assertIn('<a & "b">', texts)
-        self.assertIn('x < y & z', texts)
+        self.assertEqual(root.find(SVG_NS + 'title').text, 'x < y & z')
 
     def test_wide_char_advance(self):
         rows = shots.parse_ansi('a界b\U0001F600c')
@@ -97,10 +98,29 @@ class RenderTest(unittest.TestCase):
         rows = shots.parse_ansi('\x1b[44m   \x1b[1m  \x1b[0m x')
         self.assertEqual(shots.row_backgrounds(rows[0]), [(0, 5, shots.ANSI16[4])])
 
-    def test_geometry(self):
-        _, root = self.render('x', cols=10, nrows=3)
-        width = float(root.get('width'))
-        self.assertAlmostEqual(width, 10 * shots.CELL_W + 2 * shots.PAD)
+    def test_equal_backgrounds_on_rows_below_each_other_become_one_rect(self):
+        # A panel drawn row by row shows seams wherever a page scales the image.
+        row = ' \x1b[48;2;25;29;38m    \x1b[0m'
+        svg, _ = self.render('\n'.join([row] * 3), nrows=3)
+        self.assertEqual(svg.count('fill="#191d26"'), 1)
+        self.assertIn('height="54" fill="#191d26"', svg)
+
+    def test_image_is_full_hd_with_the_terminal_centred(self):
+        svg, root = self.render('x', cols=224, nrows=58)
+        self.assertEqual((root.get('width'), root.get('height')), ('1920', '1080'))
+        self.assertEqual(root.get('viewBox'), '0 0 1920 1080')
+        self.assertNotIn('<circle', svg)
+        x = float(next(root.iter(SVG_NS + 'tspan')).get('x'))
+        self.assertAlmostEqual(x, (1920 - 224 * shots.CELL_W) / 2, places=1)
+
+    def test_lines_and_bars_are_shapes_that_fill_their_cells(self):
+        svg, root = self.render('▌─┼\n│', cols=3)
+        self.assertEqual([t for t in root.iter(SVG_NS + 'text')], [])
+        path = ''.join(p.get('d') for p in root.iter(SVG_NS + 'path'))
+        ox, oy = (1920 - 3 * shots.CELL_W) / 2, (1080 - 2 * shots.CELL_H) / 2
+        # The cross reaches the bottom of its row.
+        self.assertIn('V%s' % shots._fmt(oy + shots.CELL_H), path)
+        self.assertIn('M%s' % shots._fmt(ox + shots.CELL_W), path)
 
 
 class PrivacyGuardTest(unittest.TestCase):
@@ -116,6 +136,24 @@ class PrivacyGuardTest(unittest.TestCase):
         home = os.path.expanduser('~')
         if home not in ('/', '~'):
             self.assertTrue(shots.find_private('path %s/file' % home))
+
+
+class RecordedRunTest(unittest.TestCase):
+    def test_a_recorded_run_reaches_the_demo_and_leaves_nothing_behind(self):
+        used = []
+
+        def record(binary, work):
+            used.append(work)
+            run = work / 'run'
+            run.mkdir()
+            (run / 'report.json').write_text('{}')
+            return run
+
+        with mock.patch.object(shots, 'record_report_run', record), \
+                mock.patch.object(shots, 'prepare_demo', lambda run: (run / 'report.json').read_text()):
+            demo, found = shots.demo_with_report(pathlib.Path('theseus'), None, True)
+        self.assertEqual((demo, found), ('{}', True))
+        self.assertFalse(used[0].exists())
 
 
 if __name__ == '__main__':

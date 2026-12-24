@@ -8,11 +8,12 @@ from tui_interrupted_rollback import detail_visible, select_detail
 
 def literal_screen():
     screen = Screen(12, 100)
-    screen.feed(('\x1b[1;1H' + '┌Theseus' + '─' * 91 + '┐' +
+    screen.feed(('\x1b[1;1H theseus\x1b[2;1H┌' + '─' * 98 + '┐' +
                  '\x1b[3;1H│> candidate-changed-state passed Comparison: before_interrupt -> interrupted' +
-                 '\x1b[5;21H┌Detail — record 1 / 8' + '─' * 59 + '┐' +
-                 '\x1b[6;21H│Interrupted rollback verified:' + ' ' * 49 + '│' +
-                 '\x1b[9;21H└' + '─' * 78 + '┘' +
+                 '\x1b[5;21H│DETAIL  record 1 of 8\x1b[5;100H│' +
+                 '\x1b[6;21H│Interrupted rollback verified:' + ' ' * 48 + '│' +
+                 '\x1b[7;21H│\x1b[8;21H│' +
+                 '\x1b[9;1H└' + '─' * 19 + '┴' + '─' * 78 + '┘' +
                  '\x1b[11;1HTab/Enter focus').encode())
     return screen
 
@@ -45,9 +46,9 @@ class CurrentDetailTests(unittest.TestCase):
         self.assertTrue(detail_visible(screen, b'Interrupted rollback verified:'))
         screen.rows, screen.columns = 15, 110
         self.assertFalse(detail_visible(screen, b'Interrupted rollback verified:'))
-        screen.feed(('\x1b[1;110H┐\x1b[14;1HTab/Enter focus').encode())
+        screen.feed(('\x1b[2;110H┐\x1b[14;1HTab/Enter focus').encode())
         self.assertFalse(detail_visible(screen, b'Interrupted rollback verified:'))
-        screen.feed(('\x1b[9;21H└' + '─'*88 + '┘').encode())
+        screen.feed(('\x1b[9;21H┴' + '─'*88 + '┘').encode())
         self.assertTrue(detail_visible(screen, b'Interrupted rollback verified:'))
 
     def test_live_finished_path_can_fill_footer_and_hide_keyboard_help(self):
@@ -76,7 +77,7 @@ class CurrentDetailTests(unittest.TestCase):
         select_detail(lambda keys: None, until, screen, 'owned-reader stdout', b'reader records=2 sum=40')
         self.assertEqual(checked, [False], 'old expected marker passed as actual stdout')
         screen.feed(('\x1b[3;1H│> owned-reader stdout\x1b[K'
-                     '\x1b[5;21H┌Detail — record 1 / 1' + '─' * 59 + '┐' +
+                     '\x1b[5;21H│DETAIL  record 1 of 1' +
                      '\x1b[6;22Hreader records=2 sum=40\x1b[K'
                      '\x1b[10;21Hraw bytes 0..78 / 78 | last stored chunk').encode())
         select_detail(lambda keys: None, until, screen, 'owned-reader stdout', b'reader records=2 sum=40')
@@ -87,7 +88,7 @@ class CurrentDetailTests(unittest.TestCase):
         sent = []
         def send(keys):
             sent.append(keys)
-            screen.feed(('\x1b[5;21H┌Detail — record 1 / 1' + '─' * 59 + '┐').encode())
+            screen.feed(('\x1b[5;21H│DETAIL  record 1 of 1').encode())
             screen.feed(b'\x1b[6;22Hcandidate-changed-state passed\x1b[K')
         def until(predicate):
             self.assertTrue(predicate())

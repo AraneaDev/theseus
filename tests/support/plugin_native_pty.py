@@ -25,7 +25,7 @@ class Session:
         self.before = termios.tcgetattr(self.slave)
         fcntl.ioctl(self.slave, termios.TIOCSWINSZ, struct.pack('HHHH', 50, 80, 0, 0))
         self.screen, self.raw, self.steps = Screen(50, 80), bytearray(), []
-        env = {**os.environ, 'TERM': 'xterm-256color'}
+        env = {**os.environ, 'TERM': 'xterm-256color', 'COLORTERM': ''}
         self.sentinel = evidence / (name + '-docker-called')
         if offline:
             bindir = evidence / (name + '-sentinel-bin')
@@ -121,7 +121,7 @@ def latest(root, recipe):
 
 def browse(session, report, version, sha):
     # Scenario -> stage -> evidence. Select the real base checkpoint.
-    session.expect('Records')
+    session.expect('DETAIL  record')
     session.key(b'\t\x1b[H' + b'j' * next(i for i, s in enumerate(stages(report)) if s['name'] == 'base_installed') + b'\t')
     session.filtered('Plugin theseus-probe')
     session.expect('scope: user')

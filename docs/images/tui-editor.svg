@@ -1,41 +1,61 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="674" viewBox="0 0 1040 674" role="img" aria-label="theseus run — recipe editor (e)">
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080" role="img" aria-label="theseus run — recipe editor (e)">
 <title>theseus run — recipe editor (e)</title>
-<style>text{font-family:ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', Menlo, Consolas, 'Liberation Mono', monospace;font-size:14px;white-space:pre}.c0{fill:#3bff9e;font-weight:bold}.c1{fill:#b8a8ff}.c2{fill:#e5c07b}.c3{fill:#5c6370}.c4{fill:#d5d9e0}.c5{fill:#98c379}</style>
-<rect width="1040" height="674" rx="10" fill="#11151c" stroke="#2b3240"/>
-<path d="M0 10a10 10 0 0 1 10-10h1020a10 10 0 0 1 10 10v20H0z" fill="#1b212c"/>
-<circle cx="18" cy="15" r="5" fill="#ff5f57"/><circle cx="34" cy="15" r="5" fill="#febc2e"/><circle cx="50" cy="15" r="5" fill="#28c840"/>
-<text x="520" y="20" text-anchor="middle" style="font-size:12px;fill:#8a94a6">theseus run — recipe editor (e)</text>
-<text y="59.5"><tspan x="16" textLength="226.8" class="c0">EDIT unchanged | Ln 1 Col 1</tspan></text>
-<text y="77.5"><tspan x="16" textLength="487.2" class="c1">Source: /tmp/theseus-demo/examples/standalone/theseus.toml</tspan></text>
-<text y="113.5"><tspan x="32.8" textLength="8.4" class="c2">1</tspan><tspan x="49.6" textLength="596.4" class="c3"># Run: theseus run --headless --recipe examples/standalone/theseus.toml</tspan></text>
-<text y="131.5"><tspan x="32.8" textLength="8.4" class="c3">2</tspan><tspan x="49.6" textLength="117.6" class="c1">schema_version</tspan><tspan x="175.6" textLength="8.4" class="c3">=</tspan><tspan x="192.4" textLength="8.4" class="c4">1</tspan></text>
-<text y="149.5"><tspan x="32.8" textLength="8.4" class="c3">3</tspan><tspan x="49.6" textLength="33.6" class="c1">name</tspan><tspan x="91.6" textLength="8.4" class="c3">=</tspan><tspan x="108.4" textLength="184.8" class="c5">&quot;sample-cli lifecycle&quot;</tspan></text>
-<text y="167.5"><tspan x="32.8" textLength="8.4" class="c3">4</tspan><tspan x="49.6" textLength="42" class="c1">image</tspan><tspan x="100" textLength="8.4" class="c3">=</tspan><tspan x="116.8" textLength="117.6" class="c5">&quot;ubuntu:24.04&quot;</tspan></text>
-<text y="185.5"><tspan x="32.8" textLength="8.4" class="c3">5</tspan><tspan x="49.6" textLength="58.8" class="c1">network</tspan><tspan x="116.8" textLength="8.4" class="c3">=</tspan><tspan x="133.6" textLength="50.4" class="c5">&quot;none&quot;</tspan></text>
-<text y="203.5"><tspan x="32.8" textLength="8.4" class="c3">6</tspan><tspan x="49.6" textLength="58.8" class="c1">observe</tspan><tspan x="116.8" textLength="25.2" class="c3">= [</tspan><tspan x="142" textLength="126" class="c5">&quot;/home/theseus&quot;</tspan><tspan x="268" textLength="8.4" class="c3">,</tspan><tspan x="284.8" textLength="134.4" class="c5">&quot;/usr/local/bin&quot;</tspan><tspan x="419.2" textLength="8.4" class="c3">]</tspan></text>
-<text y="221.5"><tspan x="32.8" textLength="8.4" class="c3">7</tspan><tspan x="49.6" textLength="92.4" class="c0">[artifacts]</tspan></text>
-<text y="239.5"><tspan x="32.8" textLength="8.4" class="c3">8</tspan><tspan x="49.6" textLength="33.6" class="c1">base</tspan><tspan x="91.6" textLength="8.4" class="c3">=</tspan><tspan x="108.4" textLength="50.4" class="c5">&quot;base&quot;</tspan></text>
-<text y="257.5"><tspan x="32.8" textLength="8.4" class="c3">9</tspan><tspan x="49.6" textLength="50.4" class="c1">target</tspan><tspan x="108.4" textLength="8.4" class="c3">=</tspan><tspan x="125.2" textLength="67.2" class="c5">&quot;target&quot;</tspan></text>
-<text y="275.5"><tspan x="24.4" textLength="16.8" class="c3">10</tspan></text>
-<text y="293.5"><tspan x="24.4" textLength="16.8" class="c3">11</tspan><tspan x="49.6" textLength="285.6" class="c0">[profiles.user.steps.install_base]</tspan></text>
-<text y="311.5"><tspan x="24.4" textLength="16.8" class="c3">12</tspan><tspan x="49.6" textLength="50.4" class="c1">script</tspan><tspan x="108.4" textLength="8.4" class="c3">=</tspan><tspan x="125.2" textLength="277.2" class="c5">&quot;sh /inputs/base/install.sh user&quot;</tspan></text>
-<text y="329.5"><tspan x="24.4" textLength="16.8" class="c3">13</tspan><tspan x="49.6" textLength="319.2" class="c0">[profiles.user.steps.install_base.env]</tspan></text>
-<text y="347.5"><tspan x="24.4" textLength="16.8" class="c3">14</tspan><tspan x="49.6" textLength="176.4" class="c1">THESEUS_FIXTURE_FAULT</tspan><tspan x="234.4" textLength="8.4" class="c3">=</tspan><tspan x="251.2" textLength="16.8" class="c5">&quot;&quot;</tspan></text>
-<text y="365.5"><tspan x="24.4" textLength="16.8" class="c3">15</tspan></text>
-<text y="383.5"><tspan x="24.4" textLength="16.8" class="c3">16</tspan><tspan x="49.6" textLength="302.4" class="c0">[profiles.user.steps.install_target]</tspan></text>
-<text y="401.5"><tspan x="24.4" textLength="16.8" class="c3">17</tspan><tspan x="49.6" textLength="50.4" class="c1">script</tspan><tspan x="108.4" textLength="8.4" class="c3">=</tspan><tspan x="125.2" textLength="294" class="c5">&quot;sh /inputs/target/install.sh user&quot;</tspan></text>
-<text y="419.5"><tspan x="24.4" textLength="16.8" class="c3">18</tspan><tspan x="49.6" textLength="336" class="c0">[profiles.user.steps.install_target.env]</tspan></text>
-<text y="437.5"><tspan x="24.4" textLength="16.8" class="c3">19</tspan><tspan x="49.6" textLength="176.4" class="c1">THESEUS_FIXTURE_FAULT</tspan><tspan x="234.4" textLength="8.4" class="c3">=</tspan><tspan x="251.2" textLength="16.8" class="c5">&quot;&quot;</tspan></text>
-<text y="455.5"><tspan x="24.4" textLength="16.8" class="c3">20</tspan></text>
-<text y="473.5"><tspan x="24.4" textLength="16.8" class="c3">21</tspan><tspan x="49.6" textLength="260.4" class="c0">[profiles.user.steps.configure]</tspan></text>
-<text y="491.5"><tspan x="24.4" textLength="16.8" class="c3">22</tspan><tspan x="49.6" textLength="50.4" class="c1">script</tspan><tspan x="108.4" textLength="8.4" class="c3">=</tspan><tspan x="125.2" textLength="184.8" class="c5">&quot;sample-cli configure&quot;</tspan></text>
-<text y="509.5"><tspan x="24.4" textLength="16.8" class="c3">23</tspan><tspan x="49.6" textLength="294" class="c0">[profiles.user.steps.configure.env]</tspan></text>
-<text y="527.5"><tspan x="24.4" textLength="16.8" class="c3">24</tspan><tspan x="49.6" textLength="176.4" class="c1">THESEUS_FIXTURE_FAULT</tspan><tspan x="234.4" textLength="8.4" class="c3">=</tspan><tspan x="251.2" textLength="16.8" class="c5">&quot;&quot;</tspan></text>
-<text y="545.5"><tspan x="24.4" textLength="16.8" class="c3">25</tspan></text>
-<text y="563.5"><tspan x="24.4" textLength="16.8" class="c3">26</tspan><tspan x="49.6" textLength="243.6" class="c0">[profiles.user.steps.upgrade]</tspan></text>
-<text y="581.5"><tspan x="24.4" textLength="16.8" class="c3">27</tspan><tspan x="49.6" textLength="50.4" class="c1">script</tspan><tspan x="108.4" textLength="8.4" class="c3">=</tspan><tspan x="125.2" textLength="294" class="c5">&quot;sh /inputs/target/install.sh user&quot;</tspan></text>
-<text y="599.5"><tspan x="24.4" textLength="16.8" class="c3">28</tspan><tspan x="49.6" textLength="277.2" class="c0">[profiles.user.steps.upgrade.env]</tspan></text>
-<text y="617.5"><tspan x="24.4" textLength="16.8" class="c3">29</tspan><tspan x="49.6" textLength="176.4" class="c1">THESEUS_FIXTURE_FAULT</tspan><tspan x="234.4" textLength="8.4" class="c3">=</tspan><tspan x="251.2" textLength="16.8" class="c5">&quot;&quot;</tspan></text>
-<text y="635.5"><tspan x="24.4" textLength="16.8" class="c3">30</tspan></text>
-<text y="653.5"><tspan x="16" textLength="42" class="c0">CtrlT</tspan><tspan x="66.4" textLength="33.6" class="c4">test</tspan><tspan x="108.4" textLength="8.4" class="c1">·</tspan><tspan x="125.2" textLength="42" class="c0">CtrlS</tspan><tspan x="175.6" textLength="33.6" class="c4">save</tspan><tspan x="217.6" textLength="8.4" class="c1">·</tspan><tspan x="234.4" textLength="25.2" class="c0">Esc</tspan><tspan x="268" textLength="42" class="c4">close</tspan></text>
+<style>text{font-family:ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', Menlo, Consolas, 'Liberation Mono', monospace;font-size:14px;white-space:pre}.c0{fill:#3bff9e;font-weight:bold}.c1{fill:#d5d9e0;font-weight:bold}.c2{fill:#3bff9e}.c3{fill:#74808a}.c4{fill:#b8a8ff}.c5{fill:#e5c07b}.c6{fill:#5c6370}.c7{fill:#d5d9e0}.c8{fill:#98c379}</style>
+<rect width="1920" height="1080" fill="#08090b"/>
+<rect x="36" y="54" width="1848" height="72" fill="#191d26"/>
+<rect x="36" y="126" width="25.2" height="846" fill="#191d26"/>
+<rect x="61.2" y="126" width="1797.6" height="846" fill="#10141a"/>
+<rect x="1858.8" y="126" width="25.2" height="846" fill="#191d26"/>
+<rect x="36" y="972" width="1848" height="36" fill="#191d26"/>
+<text y="31.5"><tspan x="27.6" textLength="16.8" class="c0">試</tspan><tspan x="52.8" textLength="58.8" class="c1">theseus</tspan><tspan x="136.8" textLength="8.4" class="c2">▸</tspan><tspan x="153.6" textLength="50.4" class="c3">editor</tspan></text>
+<text y="85.5"><tspan x="61.2" textLength="226.8" class="c0">EDIT unchanged | Ln 1 Col 1</tspan></text>
+<text y="103.5"><tspan x="61.2" textLength="487.2" class="c4">Source: /tmp/theseus-demo/examples/standalone/theseus.toml</tspan></text>
+<text y="139.5"><tspan x="78" textLength="8.4" class="c5">1</tspan><tspan x="94.8" textLength="596.4" class="c6"># Run: theseus run --headless --recipe examples/standalone/theseus.toml</tspan></text>
+<text y="157.5"><tspan x="78" textLength="8.4" class="c3">2</tspan><tspan x="94.8" textLength="117.6" class="c4">schema_version</tspan><tspan x="220.8" textLength="8.4" class="c6">=</tspan><tspan x="237.6" textLength="8.4" class="c7">1</tspan></text>
+<text y="175.5"><tspan x="78" textLength="8.4" class="c3">3</tspan><tspan x="94.8" textLength="33.6" class="c4">name</tspan><tspan x="136.8" textLength="8.4" class="c6">=</tspan><tspan x="153.6" textLength="184.8" class="c8">&quot;sample-cli lifecycle&quot;</tspan></text>
+<text y="193.5"><tspan x="78" textLength="8.4" class="c3">4</tspan><tspan x="94.8" textLength="42" class="c4">image</tspan><tspan x="145.2" textLength="8.4" class="c6">=</tspan><tspan x="162" textLength="117.6" class="c8">&quot;ubuntu:24.04&quot;</tspan></text>
+<text y="211.5"><tspan x="78" textLength="8.4" class="c3">5</tspan><tspan x="94.8" textLength="58.8" class="c4">network</tspan><tspan x="162" textLength="8.4" class="c6">=</tspan><tspan x="178.8" textLength="50.4" class="c8">&quot;none&quot;</tspan></text>
+<text y="229.5"><tspan x="78" textLength="8.4" class="c3">6</tspan><tspan x="94.8" textLength="58.8" class="c4">observe</tspan><tspan x="162" textLength="25.2" class="c6">= [</tspan><tspan x="187.2" textLength="126" class="c8">&quot;/home/theseus&quot;</tspan><tspan x="313.2" textLength="8.4" class="c6">,</tspan><tspan x="330" textLength="134.4" class="c8">&quot;/usr/local/bin&quot;</tspan><tspan x="464.4" textLength="8.4" class="c6">]</tspan></text>
+<text y="247.5"><tspan x="78" textLength="8.4" class="c3">7</tspan><tspan x="94.8" textLength="92.4" class="c0">[artifacts]</tspan></text>
+<text y="265.5"><tspan x="78" textLength="8.4" class="c3">8</tspan><tspan x="94.8" textLength="33.6" class="c4">base</tspan><tspan x="136.8" textLength="8.4" class="c6">=</tspan><tspan x="153.6" textLength="50.4" class="c8">&quot;base&quot;</tspan></text>
+<text y="283.5"><tspan x="78" textLength="8.4" class="c3">9</tspan><tspan x="94.8" textLength="50.4" class="c4">target</tspan><tspan x="153.6" textLength="8.4" class="c6">=</tspan><tspan x="170.4" textLength="67.2" class="c8">&quot;target&quot;</tspan></text>
+<text y="301.5"><tspan x="69.6" textLength="16.8" class="c3">10</tspan></text>
+<text y="319.5"><tspan x="69.6" textLength="16.8" class="c3">11</tspan><tspan x="94.8" textLength="285.6" class="c0">[profiles.user.steps.install_base]</tspan></text>
+<text y="337.5"><tspan x="69.6" textLength="16.8" class="c3">12</tspan><tspan x="94.8" textLength="50.4" class="c4">script</tspan><tspan x="153.6" textLength="8.4" class="c6">=</tspan><tspan x="170.4" textLength="277.2" class="c8">&quot;sh /inputs/base/install.sh user&quot;</tspan></text>
+<text y="355.5"><tspan x="69.6" textLength="16.8" class="c3">13</tspan><tspan x="94.8" textLength="319.2" class="c0">[profiles.user.steps.install_base.env]</tspan></text>
+<text y="373.5"><tspan x="69.6" textLength="16.8" class="c3">14</tspan><tspan x="94.8" textLength="176.4" class="c4">THESEUS_FIXTURE_FAULT</tspan><tspan x="279.6" textLength="8.4" class="c6">=</tspan><tspan x="296.4" textLength="16.8" class="c8">&quot;&quot;</tspan></text>
+<text y="391.5"><tspan x="69.6" textLength="16.8" class="c3">15</tspan></text>
+<text y="409.5"><tspan x="69.6" textLength="16.8" class="c3">16</tspan><tspan x="94.8" textLength="302.4" class="c0">[profiles.user.steps.install_target]</tspan></text>
+<text y="427.5"><tspan x="69.6" textLength="16.8" class="c3">17</tspan><tspan x="94.8" textLength="50.4" class="c4">script</tspan><tspan x="153.6" textLength="8.4" class="c6">=</tspan><tspan x="170.4" textLength="294" class="c8">&quot;sh /inputs/target/install.sh user&quot;</tspan></text>
+<text y="445.5"><tspan x="69.6" textLength="16.8" class="c3">18</tspan><tspan x="94.8" textLength="336" class="c0">[profiles.user.steps.install_target.env]</tspan></text>
+<text y="463.5"><tspan x="69.6" textLength="16.8" class="c3">19</tspan><tspan x="94.8" textLength="176.4" class="c4">THESEUS_FIXTURE_FAULT</tspan><tspan x="279.6" textLength="8.4" class="c6">=</tspan><tspan x="296.4" textLength="16.8" class="c8">&quot;&quot;</tspan></text>
+<text y="481.5"><tspan x="69.6" textLength="16.8" class="c3">20</tspan></text>
+<text y="499.5"><tspan x="69.6" textLength="16.8" class="c3">21</tspan><tspan x="94.8" textLength="260.4" class="c0">[profiles.user.steps.configure]</tspan></text>
+<text y="517.5"><tspan x="69.6" textLength="16.8" class="c3">22</tspan><tspan x="94.8" textLength="50.4" class="c4">script</tspan><tspan x="153.6" textLength="8.4" class="c6">=</tspan><tspan x="170.4" textLength="184.8" class="c8">&quot;sample-cli configure&quot;</tspan></text>
+<text y="535.5"><tspan x="69.6" textLength="16.8" class="c3">23</tspan><tspan x="94.8" textLength="294" class="c0">[profiles.user.steps.configure.env]</tspan></text>
+<text y="553.5"><tspan x="69.6" textLength="16.8" class="c3">24</tspan><tspan x="94.8" textLength="176.4" class="c4">THESEUS_FIXTURE_FAULT</tspan><tspan x="279.6" textLength="8.4" class="c6">=</tspan><tspan x="296.4" textLength="16.8" class="c8">&quot;&quot;</tspan></text>
+<text y="571.5"><tspan x="69.6" textLength="16.8" class="c3">25</tspan></text>
+<text y="589.5"><tspan x="69.6" textLength="16.8" class="c3">26</tspan><tspan x="94.8" textLength="243.6" class="c0">[profiles.user.steps.upgrade]</tspan></text>
+<text y="607.5"><tspan x="69.6" textLength="16.8" class="c3">27</tspan><tspan x="94.8" textLength="50.4" class="c4">script</tspan><tspan x="153.6" textLength="8.4" class="c6">=</tspan><tspan x="170.4" textLength="294" class="c8">&quot;sh /inputs/target/install.sh user&quot;</tspan></text>
+<text y="625.5"><tspan x="69.6" textLength="16.8" class="c3">28</tspan><tspan x="94.8" textLength="277.2" class="c0">[profiles.user.steps.upgrade.env]</tspan></text>
+<text y="643.5"><tspan x="69.6" textLength="16.8" class="c3">29</tspan><tspan x="94.8" textLength="176.4" class="c4">THESEUS_FIXTURE_FAULT</tspan><tspan x="279.6" textLength="8.4" class="c6">=</tspan><tspan x="296.4" textLength="16.8" class="c8">&quot;&quot;</tspan></text>
+<text y="661.5"><tspan x="69.6" textLength="16.8" class="c3">30</tspan></text>
+<text y="679.5"><tspan x="69.6" textLength="16.8" class="c3">31</tspan><tspan x="94.8" textLength="252" class="c0">[profiles.user.steps.exercise]</tspan></text>
+<text y="697.5"><tspan x="69.6" textLength="16.8" class="c3">32</tspan><tspan x="94.8" textLength="50.4" class="c4">script</tspan><tspan x="153.6" textLength="8.4" class="c6">=</tspan><tspan x="170.4" textLength="151.2" class="c8">&quot;sample-cli smoke&quot;</tspan></text>
+<text y="715.5"><tspan x="69.6" textLength="16.8" class="c3">33</tspan><tspan x="94.8" textLength="285.6" class="c0">[profiles.user.steps.exercise.env]</tspan></text>
+<text y="733.5"><tspan x="69.6" textLength="16.8" class="c3">34</tspan><tspan x="94.8" textLength="176.4" class="c4">THESEUS_FIXTURE_FAULT</tspan><tspan x="279.6" textLength="8.4" class="c6">=</tspan><tspan x="296.4" textLength="16.8" class="c8">&quot;&quot;</tspan></text>
+<text y="751.5"><tspan x="69.6" textLength="16.8" class="c3">35</tspan></text>
+<text y="769.5"><tspan x="69.6" textLength="16.8" class="c3">36</tspan><tspan x="94.8" textLength="260.4" class="c0">[profiles.user.steps.uninstall]</tspan></text>
+<text y="787.5"><tspan x="69.6" textLength="16.8" class="c3">37</tspan><tspan x="94.8" textLength="50.4" class="c4">script</tspan><tspan x="153.6" textLength="8.4" class="c6">=</tspan><tspan x="170.4" textLength="310.8" class="c8">&quot;sh /inputs/target/uninstall.sh user&quot;</tspan></text>
+<text y="805.5"><tspan x="69.6" textLength="16.8" class="c3">38</tspan><tspan x="94.8" textLength="294" class="c0">[profiles.user.steps.uninstall.env]</tspan></text>
+<text y="823.5"><tspan x="69.6" textLength="16.8" class="c3">39</tspan><tspan x="94.8" textLength="176.4" class="c4">THESEUS_FIXTURE_FAULT</tspan><tspan x="279.6" textLength="8.4" class="c6">=</tspan><tspan x="296.4" textLength="16.8" class="c8">&quot;&quot;</tspan></text>
+<text y="841.5"><tspan x="69.6" textLength="16.8" class="c3">40</tspan></text>
+<text y="859.5"><tspan x="69.6" textLength="16.8" class="c3">41</tspan><tspan x="94.8" textLength="201.6" class="c0">[[profiles.user.checks]]</tspan></text>
+<text y="877.5"><tspan x="69.6" textLength="16.8" class="c3">42</tspan><tspan x="94.8" textLength="16.8" class="c4">id</tspan><tspan x="120" textLength="8.4" class="c6">=</tspan><tspan x="136.8" textLength="201.6" class="c8">&quot;base_installed-version&quot;</tspan></text>
+<text y="895.5"><tspan x="69.6" textLength="16.8" class="c3">43</tspan><tspan x="94.8" textLength="84" class="c4">checkpoint</tspan><tspan x="187.2" textLength="8.4" class="c6">=</tspan><tspan x="204" textLength="134.4" class="c8">&quot;base_installed&quot;</tspan></text>
+<text y="913.5"><tspan x="69.6" textLength="16.8" class="c3">44</tspan><tspan x="94.8" textLength="33.6" class="c4">kind</tspan><tspan x="136.8" textLength="8.4" class="c6">=</tspan><tspan x="153.6" textLength="100.8" class="c8">&quot;executable&quot;</tspan></text>
+<text y="931.5"><tspan x="69.6" textLength="16.8" class="c3">45</tspan><tspan x="94.8" textLength="33.6" class="c4">name</tspan><tspan x="136.8" textLength="8.4" class="c6">=</tspan><tspan x="153.6" textLength="100.8" class="c8">&quot;sample-cli&quot;</tspan></text>
+<text y="949.5"><tspan x="69.6" textLength="16.8" class="c3">46</tspan><tspan x="94.8" textLength="109.2" class="c4">resolved_path</tspan><tspan x="212.4" textLength="8.4" class="c6">=</tspan><tspan x="229.2" textLength="310.8" class="c8">&quot;/home/theseus/.local/bin/sample-cli&quot;</tspan></text>
+<text y="967.5"><tspan x="69.6" textLength="16.8" class="c3">47</tspan><tspan x="94.8" textLength="33.6" class="c4">args</tspan><tspan x="136.8" textLength="25.2" class="c6">= [</tspan><tspan x="162" textLength="92.4" class="c8">&quot;--version&quot;</tspan><tspan x="254.4" textLength="8.4" class="c6">]</tspan></text>
+<text y="1039.5"><tspan x="27.6" textLength="42" class="c0">CtrlT</tspan><tspan x="78" textLength="33.6" class="c3">test</tspan><tspan x="136.8" textLength="42" class="c0">CtrlS</tspan><tspan x="187.2" textLength="33.6" class="c3">save</tspan><tspan x="246" textLength="25.2" class="c0">Esc</tspan><tspan x="279.6" textLength="42" class="c3">close</tspan></text>
 </svg>
