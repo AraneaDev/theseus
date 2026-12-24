@@ -87,6 +87,9 @@ pub struct PrintObservation {
     pub registration: Fact<bool>,
     pub loaded: Fact<LoadedService>,
     pub evidence: CommandEvidence,
+    /// launchd reports `xpcproxy`: it is between spawning the job and running
+    /// its program. The facts stay unknown, but asking again may settle them.
+    pub starting: bool,
 }
 pub(super) fn invalid(s: &str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidInput, s)
