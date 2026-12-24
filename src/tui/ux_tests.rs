@@ -169,7 +169,12 @@ fn copy_sends_the_selected_record_per_tab_through_osc52() {
     assert!(preview.clipboard.is_none());
 }
 
-fn pointer(app: &mut App, kind: crossterm::event::MouseEventKind, column: u16, row: u16) {
+pub(super) fn pointer(
+    app: &mut App,
+    kind: crossterm::event::MouseEventKind,
+    column: u16,
+    row: u16,
+) {
     mouse::input(
         app,
         crossterm::event::MouseEvent {
@@ -223,7 +228,7 @@ fn mouse_clicks_and_wheel_map_through_the_rendered_layout() {
         // Wheel over the detail scrolls it.
         app.tab = Tab::Stages;
         let screen = rows(&app, width, height);
-        let (x, y) = find(&screen, "Detail — record");
+        let (x, y) = find(&screen, "DETAIL  record");
         pointer(&mut app, ScrollDown, x, y + 1);
         assert_eq!(app.scroll, 3);
         pointer(&mut app, ScrollUp, x, y + 1);

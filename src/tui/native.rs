@@ -1,6 +1,7 @@
 //! Native evidence has its own display domain; no Docker identity projection.
 use super::{
     App,
+    chrome::{self, Look, Pane},
     theme::{self, Hint, REQUIRED, hint},
 };
 use crate::{
@@ -14,7 +15,6 @@ use crate::{
 use crossterm::event::{KeyCode, KeyEvent};
 use ratatui::{
     Frame,
-    layout::{Constraint, Layout},
     style::Modifier,
     text::{Line, Span},
     widgets::{Paragraph, Wrap},
@@ -292,7 +292,8 @@ pub fn render(frame: &mut Frame, app: &App) -> bool {
         return false;
     };
     let (outcome, body) = view.text();
-    let area = frame.area();
+    let look = Look::of(frame);
+    let width = frame.area().width;
     // Header: outcome glyph once (or the preview notice), as in the run view.
     let mut header = match &outcome {
         // Glyph first, so the exact `Outcome: <word>` text stays intact for
@@ -306,34 +307,27 @@ pub fn render(frame: &mut Frame, app: &App) -> bool {
                 Span::styled(super::safe_text(outcome), style),
             ]
         }
-        None => vec![Span::raw("Preview — no commands executed")],
+        None => vec![Span::styled("Preview — no commands executed", theme::dim())],
     };
     if let Some(elapsed) = app.run_clock() {
         let clock = super::render::clock(elapsed);
         header.push(if app.active {
             Span::styled(
-                format!("  │ {} running {clock}", super::render::spinner(elapsed)),
+                format!("   {} running {clock}", super::render::spinner(elapsed)),
                 theme::mint(),
             )
         } else {
-            Span::styled(format!("  │ ran {clock}"), theme::dim())
+            Span::styled(format!("   ran {clock}"), theme::dim())
         });
     }
     let hints = hints(app, view);
     let status = super::render::projection(&app.status, 512);
-    let footer = theme::footer(&status, &hints, area.width);
-    let tabs_height = u16::from(view.report.is_some());
-    let regions = Layout::vertical([
-        Constraint::Length(3),
-        Constraint::Length(tabs_height),
-        Constraint::Min(1),
-        Constraint::Length(theme::footer_height(&footer, area.width)),
-    ])
-    .split(area);
-    frame.render_widget(
-        Paragraph::new(Line::from(header)).block(theme::plain_panel("Theseus native", false)),
-        regions[0],
-    );
+    let footer = theme::footer(&status, &hints, width.saturating_sub(1));
+    let header = chrome::header("native", header, vec![], width);
+    let main = chrome::frame(frame, header, footer, look);
+    let pane = Pane::new(main, look);
+    chrome::draw(frame, &[pane], look);
+    let (head, rest) = pane.parts(look);
     if view.report.is_some() {
         let titles = view
             .selector_names()
@@ -341,7 +335,10 @@ pub fn render(frame: &mut Frame, app: &App) -> bool {
             .copied()
             .map(Line::raw)
             .collect();
-        app.hits.borrow_mut().native_tabs = theme::tabs(frame, regions[1], titles, view.selector);
+        let head = super::render::tab_row(frame, head, false, look);
+        app.hits.borrow_mut().native_tabs = theme::tabs(frame, head, titles, view.selector);
+    } else {
+        frame.render_widget(chrome::heading("Native evidence", "", true, look), head);
     }
     let mut lines = body.split('\n');
     let mut text = vec![Line::styled(
@@ -351,13 +348,12 @@ pub fn render(frame: &mut Frame, app: &App) -> bool {
     text.extend(lines.map(|l| Line::raw(l.to_owned())));
     frame.render_widget(
         Paragraph::new(text)
-            .block(theme::plain_panel("Native evidence", true))
             .wrap(Wrap { trim: false })
             .scroll((app.scroll, 0)),
-        regions[2],
+        rest,
     );
-    app.hits.borrow_mut().scroll = Some(regions[2]);
-    frame.render_widget(footer, regions[3]);
+    // The selector row above only takes clicks.
+    app.hits.borrow_mut().scroll = Some(rest);
     true
 }
 pub fn input(app: &mut App, key: KeyEvent) -> bool {

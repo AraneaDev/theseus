@@ -1,7 +1,9 @@
 //! Pristine preview editing; the accepted document changes only after Save Copy succeeds.
 use super::{
     App,
+    chrome::{self, Look, Pane},
     editor::{Editor, EditorAction},
+    theme,
 };
 use crate::preview::{DocumentKind, DraftDocument, PreviewSource, ValidatedDocument};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -360,17 +362,32 @@ pub(super) fn render(frame: &mut Frame, app: &App) -> bool {
     let Some(session) = &app.edit_session else {
         return false;
     };
+    if session.mode == Mode::Preview {
+        return false;
+    }
+    let look = Look::of(frame);
+    let area = frame.area();
+    let editing = session.mode == Mode::Editor;
+    let source = session.source.path.display().to_string();
+    if editing && area.height < 12 {
+        // Every row goes to the source text.
+        session.editor.draw(frame, area, &source, session.dirty);
+        return true;
+    }
+    let header = chrome::header("editor", vec![], vec![], area.width);
+    let footer = if editing {
+        theme::footer("", &super::editor::HINTS, area.width.saturating_sub(1))
+    } else {
+        Paragraph::new("")
+    };
+    let pane = Pane::new(chrome::frame(frame, header, footer, look), look);
+    chrome::draw(frame, &[pane], look);
+    let area = pane.inner;
     match session.mode {
-        Mode::Preview => false,
-        Mode::Editor => {
-            session.editor.draw(
-                frame,
-                frame.area(),
-                &session.source.path.display().to_string(),
-                session.dirty,
-            );
-            true
-        }
+        Mode::Preview => unreachable!(),
+        Mode::Editor => session
+            .editor
+            .draw_text(frame, area, &source, session.dirty),
         Mode::SaveName => {
             let name = display_safe(&session.name);
             let text = format!(
@@ -380,23 +397,19 @@ pub(super) fn render(frame: &mut Frame, app: &App) -> bool {
                 } else {
                     "unchanged"
                 },
-                display_safe(&super::render::projection(
-                    &session.source.path.display().to_string(),
-                    256
-                )),
+                display_safe(&super::render::projection(&source, 256)),
                 name,
                 display_safe(session.editor.diagnostic())
             );
-            frame.render_widget(Paragraph::new(text), frame.area());
+            frame.render_widget(Paragraph::new(text), area);
             let x = Line::raw(format!(
                 "Filename: {}",
                 display_safe(&session.name[..session.name_cursor])
             ))
             .width();
-            if frame.area().height > 3 && x < frame.area().width as usize {
-                frame.set_cursor_position((frame.area().x + x as u16, frame.area().y + 3));
+            if area.height > 3 && x < area.width as usize {
+                frame.set_cursor_position((area.x + x as u16, area.y + 3));
             }
-            true
         }
         Mode::DiscardConfirm | Mode::QuitConfirm => {
             let action = if session.mode == Mode::DiscardConfirm {
@@ -406,9 +419,9 @@ pub(super) fn render(frame: &mut Frame, app: &App) -> bool {
             };
             frame.render_widget(
                 Paragraph::new(format!("{action}\nEnter confirm | Esc retain draft")),
-                frame.area(),
+                area,
             );
-            true
         }
     }
+    true
 }

@@ -3,9 +3,10 @@
 use super::theme;
 use ratatui::{
     Frame,
-    layout::{Constraint, Direction, Layout, Rect},
+    layout::{Constraint, Direction, Layout, Margin, Rect},
     style::{Modifier, Style},
     text::{Line, Span},
+    widgets::Paragraph,
 };
 use std::collections::BTreeMap;
 
@@ -260,6 +261,51 @@ pub(super) fn header(
             Line::from(left)
         })
         .collect()
+}
+
+/// Draw the header rows and the key bar; what is left is for the panes.
+pub(super) fn frame(
+    frame: &mut Frame,
+    header: Vec<Line<'static>>,
+    footer: Paragraph<'static>,
+    look: Look,
+) -> Rect {
+    let area = frame.area();
+    let side = |by| area.inner(Margin::new(by, 0));
+    let keys = Rect {
+        width: area.width.saturating_sub(1),
+        x: area.x + u16::from(area.width > 0),
+        ..area
+    };
+    let air = u16::from(look.tall);
+    let below = u16::from(look.tall && look.filled);
+    let [head, _, main, _, foot, _] = Layout::vertical([
+        Constraint::Length(header.len() as u16),
+        Constraint::Length(air),
+        Constraint::Min(1),
+        Constraint::Length(below),
+        Constraint::Length(theme::footer_height(&footer, keys.width)),
+        Constraint::Length(below),
+    ])
+    .areas(area);
+    frame.render_widget(Paragraph::new(header), head);
+    frame.render_widget(footer, foot.intersection(keys));
+    if look.filled && area.width >= NARROW {
+        main.intersection(side(2))
+    } else {
+        main
+    }
+}
+/// Run sunken rows on to the right edge of their pane.
+pub(super) fn extend_sunken(frame: &mut Frame, area: Rect) {
+    let buffer = frame.buffer_mut();
+    for y in area.top()..area.bottom() {
+        if (area.left()..area.right()).any(|x| buffer[(x, y)].bg == theme::SUNKEN) {
+            for x in area.left()..area.right() {
+                buffer[(x, y)].set_bg(theme::SUNKEN);
+            }
+        }
+    }
 }
 
 #[cfg(test)]

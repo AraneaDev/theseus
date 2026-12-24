@@ -20,6 +20,8 @@ pub(super) enum Tone {
     Dim,
     Selected,
     Unselected,
+    /// A command that will run, set apart from what describes it.
+    Code,
 }
 impl Tone {
     fn style(self) -> Style {
@@ -30,6 +32,7 @@ impl Tone {
             Self::Name => theme::secondary().add_modifier(Modifier::BOLD),
             Self::Dim | Self::Unselected => theme::dim(),
             Self::Selected => theme::selected_text(),
+            Self::Code => theme::sunken(),
         }
     }
 }
@@ -128,7 +131,8 @@ fn step(doc: &mut Doc, name: &StepName, command: &CommandSpec) {
     doc.push(Tone::Name, &format!("  {name}"))
         .dim(&format!("  {}s\n", command.timeout_seconds));
     environment(doc, "    ", &command.env, &command.pass_env);
-    doc.plain(&indent(&command.script, "    ")).plain("\n");
+    doc.push(Tone::Code, &indent(&command.script, "    "))
+        .plain("\n");
 }
 fn assertion(a: &JsonAssertion) -> String {
     match a {
@@ -337,6 +341,16 @@ pub(super) fn build(app: &App) -> Doc {
             ),
         )
         .plain("\n");
+    lifecycle(&mut doc, recipe, options);
+    doc
+}
+/// What the guest gets beside the recipe, then every profile's own steps.
+fn lifecycle(
+    doc: &mut Doc,
+    recipe: &crate::recipe::ValidatedRecipe,
+    options: &crate::engine::RunOptions,
+) {
+    let r = &recipe.recipe;
     if let Some(docker) = &r.docker {
         doc.plain("\n").heading("Private Docker daemon");
         doc.dim(
@@ -363,47 +377,127 @@ pub(super) fn build(app: &App) -> Doc {
         for requirement in &r.requires {
             doc.push(Tone::Name, &format!("  {}", requirement.id))
                 .dim(&format!("  {}s\n", requirement.timeout_seconds));
-            environment(&mut doc, "    ", &requirement.env, &[]);
+            environment(doc, "    ", &requirement.env, &[]);
             doc.plain(&indent(&requirement.script, "    ")).plain("\n");
         }
     }
     for name in &options.profiles {
         if let Some(profile) = r.profiles.get(name) {
             doc.plain("\n").heading(&format!("[{name}]"));
-            scenario_notes(&mut doc, options, profile);
+            scenario_notes(doc, options, profile);
             if !profile.steps.is_empty() {
                 doc.push(Tone::Label, "Steps\n");
             }
             for (name, command) in &profile.steps {
-                step(&mut doc, name, command);
+                step(doc, name, command);
             }
             if !profile.checks.is_empty() {
                 doc.push(Tone::Label, "Checks\n");
             }
             for c in &profile.checks {
-                check(&mut doc, c);
+                check(doc, c);
             }
         }
     }
-    doc
 }
 
-/// The fixed public runtime environment, one aligned name/value pair per line.
+/// The same preview for a wide screen, one document per panel.
+pub(super) struct Panels {
+    pub selection: Doc,
+    pub container: Doc,
+    pub steps: Doc,
+    pub environment: Doc,
+    pub observe: Doc,
+}
+pub(super) fn panels(app: &App) -> Option<Panels> {
+    let (Some(recipe), Some(options)) = (&app.recipe, &app.options) else {
+        return None;
+    };
+    let r = &recipe.recipe;
+    let mut selection = Doc::new();
+    let profiles = r.profiles.keys().copied().collect::<Vec<_>>();
+    selection.dim("profiles\n");
+    choices(&mut selection, "", &profiles, &options.profiles);
+    selection.plain("\n").dim("scenarios\n");
+    // One per row: a recipe may declare more than fit beside each other.
+    for (i, scenario) in recipe.declared_scenarios().iter().enumerate() {
+        if i > 0 {
+            selection.plain("\n");
+        }
+        choices(
+            &mut selection,
+            "",
+            std::slice::from_ref(scenario),
+            &options.scenarios,
+        );
+    }
+    let mut container = Doc::new();
+    let network = match r.network {
+        Network::None => "none",
+        Network::Bridge => "bridge",
+    };
+    let mut facts = vec![
+        ("image", r.image.clone()),
+        ("network", network.to_string()),
+        ("pull", options.pull.to_string()),
+    ];
+    if let Some(base) = &r.artifacts.base {
+        facts.push(("base", base.display().to_string()));
+    }
+    facts.push(("target", r.artifacts.target.display().to_string()));
+    for (label, value) in facts {
+        container
+            .dim(&format!("{label:<9}"))
+            .plain(&value)
+            .plain("\n");
+    }
+    let mut environment = Doc::new();
+    for (name, value, note) in RUNTIME {
+        environment.dim(&format!("{name:<19}")).plain(value);
+        if !note.is_empty() {
+            environment.plain("\n").dim(&format!("{:19}{note}", ""));
+        }
+        environment.plain("\n");
+    }
+    let mut observe = Doc::new();
+    for path in &r.observe {
+        observe
+            .push(Tone::Heading, "● ")
+            .plain(&path.to_string())
+            .plain("\n");
+    }
+    let mut steps = Doc::new();
+    lifecycle(&mut steps, recipe, options);
+    // The sections part themselves with an empty row; the panel starts without.
+    if steps.lines.first().is_some_and(Vec::is_empty) && steps.lines.len() > 1 {
+        steps.lines.remove(0);
+    }
+    Some(Panels {
+        selection,
+        container,
+        steps,
+        environment,
+        observe,
+    })
+}
+
+/// The fixed public runtime environment: name, value and any exception.
+const RUNTIME: [(&str, &str, &str); 7] = [
+    ("Runtime UID/GID", "10001:10001", "system installation 0:0"),
+    ("HOME", "/home/theseus", "root installation HOME=/root"),
+    ("XDG_CONFIG_HOME", "/home/theseus/.config", ""),
+    ("XDG_DATA_HOME", "/home/theseus/.local/share", ""),
+    ("XDG_CACHE_HOME", "/home/theseus/.cache", ""),
+    (
+        "PATH",
+        "/home/theseus/.local/bin:/usr/local/bin:/usr/bin:/bin",
+        "",
+    ),
+    ("Working directory", "/workspace", ""),
+];
 fn runtime_environment(doc: &mut Doc) {
     doc.push(Tone::Dim, "Environment\n");
-    for (name, value, note) in [
-        ("Runtime UID/GID", "10001:10001", "system installation 0:0"),
-        ("HOME", "/home/theseus", "root installation HOME=/root"),
-        ("XDG_CONFIG_HOME", "/home/theseus/.config", ""),
-        ("XDG_DATA_HOME", "/home/theseus/.local/share", ""),
-        ("XDG_CACHE_HOME", "/home/theseus/.cache", ""),
-        (
-            "PATH",
-            "/home/theseus/.local/bin:/usr/local/bin:/usr/bin:/bin",
-            "",
-        ),
-        ("Working directory", "/workspace", ""),
-    ] {
+    for (name, value, note) in RUNTIME {
         doc.push(Tone::Label, &format!("  {name:<19}")).plain(value);
         if !note.is_empty() {
             doc.dim(&format!("   ({note})"));
