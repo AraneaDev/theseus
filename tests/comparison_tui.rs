@@ -92,7 +92,7 @@ fn preview_shows_explicit_manifest_and_quit_does_not_run_or_edit_it() {
     let text = screen(&app, 140, 42);
     for s in [
         "methods",
-        "Baseline: copy",
+        "baseline copy",
         "archive",
         "/app",
         "configured",
@@ -127,7 +127,7 @@ fn offline_context_rows_unknown_and_source_recovery_are_visible_without_recipes(
     assert_eq!(app.exit_code(), 1);
     let text = screen(&app, overview_width(&root), 48);
     for s in [
-        "Baseline: copy",
+        "baseline copy",
         "/app",
         "Equivalent",
         "sha256:archive",
