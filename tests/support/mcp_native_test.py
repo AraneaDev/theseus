@@ -144,7 +144,7 @@ class CurrentDetailOracle(unittest.TestCase):
         session = McpSession.__new__(McpSession)
         session.screen = Screen(8, 60)
         session.screen.feed(('\x1b[2J\x1b[1;1H│hello_v2\x1b[2;1H│DETAIL  record 1 of 1' + ' '*37 + '│' +
-                             '\x1b[3;1H│independent typed stdio' + ' '*34 + '│' +
+                             '\x1b[3;1H│independent typed stdio' + ' '*35 + '│' +
                              '\x1b[4;1H│discovery hello_v1' + ' '*40 + '│' +
                              '\x1b[5;1H└' + '─'*58 + '┘').encode())
         self.assertTrue(session.detail_contains('independent typed stdio discovery hello_v1'))

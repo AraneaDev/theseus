@@ -3,7 +3,8 @@
 
 Each scene runs the real binary inside a detached, fixed-size tmux session,
 waits for expected text, sends keys, captures the pane with its ANSI styling
-and converts it into a self-contained SVG under ``docs/images``.
+and converts it into a self-contained 1920x1080 SVG under ``docs/images``.
+``scripts/hero_gif.py`` records the moving version with the same parts.
 
 Inputs are copied into a neutral directory (``<tmp>/theseus-demo``) and the
 binary is started there with relative paths, so screenshots never contain a
@@ -11,7 +12,8 @@ user-specific path. The script fails if any rendered text mentions the
 current user's home directory or user name.
 
 Requirements: Python 3 (standard library only) and ``tmux`` on PATH. The
-``--live`` scene also needs a reachable Docker daemon.
+``--live`` scene also needs a reachable Docker daemon, and so do the report
+scenes when the example has no saved run yet: one is recorded first.
 
     python3 scripts/screenshots.py [--live] [--scenes preview,editor] [--out DIR]
 """
@@ -233,13 +235,8 @@ def plain_text(rows: list) -> str:
 # --------------------------------------------------------------------------
 
 THEME = {
-    'page': '#0b0e14',
-    'window': '#11151c',
-    'titlebar': '#1b212c',
-    'border': '#2b3240',
-    'title': '#8a94a6',
     'fg': '#d5d9e0',
-    'bg': '#11151c',
+    'bg': '#08090b',
 }
 
 # A muted dark palette for the 16 ANSI colours.
@@ -252,8 +249,17 @@ FONT_STACK = "ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', Menlo, Consola
 FONT_SIZE = 14
 CELL_W = 8.4
 CELL_H = 18
-PAD = 16
-TITLE_H = 30
+# A 224x58 terminal fills a 1920x1080 image but for a small margin.
+CANVAS = (1920, 1080)
+COLUMNS = 224
+ROWS = 58
+
+# Which edges of its cell a line character reaches: left, right, up, down.
+LINES = {'─': 'lr', '│': 'ud', '┌': 'rd', '┐': 'ld', '└': 'ru', '┘': 'lu', '├': 'rud', '┤': 'lud',
+         '┬': 'lrd', '┴': 'lru', '┼': 'lrud'}
+THICK = {'━': '─', '┃': '│', '┏': '┌', '┓': '┐', '┗': '└', '┛': '┘'}
+BAR = '▌'
+SHAPES = {*LINES, *THICK, BAR}
 
 
 def color_hex(color: Color, default: str) -> str:
@@ -297,13 +303,14 @@ def row_runs(row: list) -> list:
     Adjacent cells with the same text style merge. Spaces without decoration
     join the surrounding run (their colour is invisible); runs of two or more
     blank cells split runs so each run's x is set explicitly. Wide characters
-    get a run of their own so their two-cell advance is exact.
+    get a run of their own so their two-cell advance is exact. Lines and bars
+    are left out: ``row_shapes`` draws those.
     """
     runs: list = []
     cur = None  # [start, text, cells, key, trailing_spaces]
     col = 0
     for cell in row:
-        visible = cell.text.strip() != '' and not cell.style.hidden
+        visible = cell.text.strip() != '' and cell.text not in SHAPES and not cell.style.hidden
         key = _text_key(cell.style)
         if not visible and not (cell.style.underline or cell.style.strike):
             if cur is not None:
@@ -364,13 +371,55 @@ def _fmt(v: float) -> str:
     return ('%.2f' % v).rstrip('0').rstrip('.')
 
 
-def render_svg(rows: list, cols: int, nrows: int, title: str) -> str:
+def row_shapes(row: list, x: float, y: float) -> list:
+    """Lines and bars of one row as (path, colour, stroke width; 0 is a fill).
+
+    Glyphs stop short of their cell in most fonts. Drawn as shapes, a line runs
+    on into the next cell and a bar has no gaps between rows.
+    """
+    shapes = []
+    for cell in row:
+        if cell.text in SHAPES and not cell.style.hidden:
+            colour, _ = effective_colors(cell.style)
+            if cell.text == BAR:
+                shapes.append(('M%s %sh%sv%dh-%sz' % (_fmt(x), _fmt(y), _fmt(CELL_W / 2), CELL_H,
+                                                      _fmt(CELL_W / 2)), colour, 0))
+            else:
+                arms = LINES[THICK.get(cell.text, cell.text)]
+                cx, cy = x + CELL_W / 2, y + CELL_H / 2
+                path = ''
+                if 'l' in arms or 'r' in arms:
+                    path += 'M%s %sH%s' % (_fmt(x if 'l' in arms else cx), _fmt(cy),
+                                           _fmt(x + CELL_W if 'r' in arms else cx))
+                if 'u' in arms or 'd' in arms:
+                    path += 'M%s %sV%s' % (_fmt(cx), _fmt(y if 'u' in arms else cy),
+                                           _fmt(y + CELL_H if 'd' in arms else cy))
+                shapes.append((path, colour, 2 if cell.text in THICK else 1))
+        x += cell.width * CELL_W
+    return shapes
+
+
+def backgrounds(rows: list) -> list:
+    """Background blocks: [row, start_col, cell_count, row_count, colour]."""
+    blocks: list = []
+    open_blocks: dict = {}
+    for r, row in enumerate(rows):
+        current = {}
+        for span in row_backgrounds(row):
+            block = open_blocks.get(span)
+            if block is None:
+                block = [r, span[0], span[1], 0, span[2]]
+                blocks.append(block)
+            block[3] += 1
+            current[span] = block
+        open_blocks = current
+    return blocks
+
+
+def render_svg(rows: list, cols: int, nrows: int, title: str, canvas: tuple = CANVAS) -> str:
     rows = list(rows[:nrows]) + [[] for _ in range(max(0, nrows - len(rows)))]
-    term_w = cols * CELL_W
-    term_h = nrows * CELL_H
-    width = term_w + 2 * PAD
-    height = term_h + 2 * PAD + TITLE_H
-    ox, oy = PAD, TITLE_H + PAD
+    width, height = canvas
+    ox, oy = (width - cols * CELL_W) / 2, (height - nrows * CELL_H) / 2
 
     classes: dict = {}
 
@@ -380,11 +429,17 @@ def render_svg(rows: list, cols: int, nrows: int, title: str) -> str:
         return classes[key]
 
     body: list = []
+    for r, start, count, height_rows, bg in backgrounds(rows):
+        body.append('<rect x="%s" y="%s" width="%s" height="%d" fill="%s"/>' % (
+            _fmt(ox + start * CELL_W), _fmt(oy + r * CELL_H), _fmt(count * CELL_W),
+            height_rows * CELL_H, bg))
+    paths: dict = {}
     for r, row in enumerate(rows):
-        y = oy + r * CELL_H
-        for start, count, bg in row_backgrounds(row):
-            body.append('<rect x="%s" y="%s" width="%s" height="%d" fill="%s"/>' % (
-                _fmt(ox + start * CELL_W), _fmt(y), _fmt(count * CELL_W), CELL_H, bg))
+        for path, colour, stroke in row_shapes(row, ox, oy + r * CELL_H):
+            paths.setdefault((colour, stroke), []).append(path)
+    for (colour, stroke), parts in paths.items():
+        paint = 'fill="none" stroke="%s" stroke-width="%d"' % (colour, stroke) if stroke else 'fill="%s"' % colour
+        body.append('<path d="%s" %s/>' % (''.join(parts), paint))
     for r, row in enumerate(rows):
         runs = row_runs(row)
         if not runs:
@@ -417,13 +472,7 @@ def render_svg(rows: list, cols: int, nrows: int, title: str) -> str:
         'role="img" aria-label="%s">' % (w, h, w, h, xml_escape(title)),
         '<title>%s</title>' % xml_escape(title),
         '<style>%s</style>' % ''.join(css),
-        '<rect width="%s" height="%s" rx="10" fill="%s" stroke="%s"/>' % (w, h, THEME['window'], THEME['border']),
-        '<path d="M0 10a10 10 0 0 1 10-10h%sa10 10 0 0 1 10 10v%dH0z" fill="%s"/>' % (
-            _fmt(width - 20), TITLE_H - 10, THEME['titlebar']),
-        '<circle cx="18" cy="15" r="5" fill="#ff5f57"/><circle cx="34" cy="15" r="5" fill="#febc2e"/>'
-        '<circle cx="50" cy="15" r="5" fill="#28c840"/>',
-        '<text x="%s" y="20" text-anchor="middle" style="font-size:12px;fill:%s">%s</text>' % (
-            _fmt(width / 2), THEME['title'], xml_escape(title)),
+        '<rect width="%s" height="%s" fill="%s"/>' % (w, h, THEME['bg']),
     ]
     out += body
     out.append('</svg>')
@@ -581,8 +630,8 @@ class Scene:
     title: str
     args: list
     steps: list
-    cols: int = 120
-    rows: int = 34
+    cols: int = COLUMNS
+    rows: int = ROWS
     slow: bool = False
     needs: tuple = ()  # 'report', 'docker'
     probe: Optional[str] = None  # feature that must be probed first
@@ -591,15 +640,15 @@ class Scene:
 def live_running(screen: str) -> bool:
     """A stage is running (spinner + scenario · stage) after some checks passed."""
     header = '\n'.join(screen.splitlines()[:4])
-    m = re.search(r'passed (\d+)', header)
+    m = re.search(r'passed\s+(\d+)', screen)
     return (any(ch in header for ch in SPINNER) and ' · ' in header
             and 'between stages' not in header
             and m is not None and int(m.group(1)) >= 8)
 
 
 def scenes() -> list:
-    preview_ready = contains('Will run:')
-    report_ready = contains('Stages')
+    preview_ready = contains_any('Will run:', 'WILL RUN')
+    report_ready = contains('STAGES')
     report_args = ['report', REPORT_RUN]
     return [
         Scene('preview', 'theseus run --recipe examples/standalone/theseus.toml',
@@ -704,13 +753,40 @@ def build_binary() -> pathlib.Path:
     return exe
 
 
+# The workbench picks its look from these; the user's own shell stays out of it.
+ENV = {'TERM': 'xterm-256color', 'COLORTERM': 'truecolor', 'LANG': 'C.UTF-8', 'LC_ALL': 'C.UTF-8'}
+
+
+def open_tmux(demo: pathlib.Path) -> Tmux:
+    conf = demo / '.tmux.conf'
+    conf.write_text('set -g status off\nset -g remain-on-exit on\nset -g history-limit 0\n'
+                    'set -g default-terminal tmux-256color\nset -g escape-time 0\n', encoding='utf-8')
+    return Tmux(demo, conf)
+
+
+def record_report_run(binary: pathlib.Path) -> Optional[pathlib.Path]:
+    """Run the interrupted-rollback example in Docker and return its saved run."""
+    if shutil.which('docker') is None:
+        return None
+    print('recording an interrupted-rollback run...', flush=True)
+    work = pathlib.Path(tempfile.mkdtemp(prefix='theseus-shots-'))
+    recipe = work / 'interrupted-rollback'
+    shutil.copytree(ROOT / 'examples/interrupted-rollback', recipe,
+                    ignore=shutil.ignore_patterns('.theseus-runs'))
+    result = subprocess.run([str(binary), 'run', '--headless', '--recipe', 'restore-data.toml'],
+                            cwd=recipe, capture_output=True, text=True, check=False)
+    runs = sorted((recipe / '.theseus-runs').glob('*/report.json'))
+    if result.returncode or not runs:
+        print('note: that run failed:\n%s' % result.stderr[-1000:], file=sys.stderr)
+        return None
+    return runs[-1].parent
+
+
 def run_scene(tmux: Tmux, scene: Scene, binary: pathlib.Path) -> dict:
     """Run one scene; return {output_name: (title, ansi_text)}."""
-    env = {'TERM': 'xterm-256color', 'COLORTERM': 'truecolor', 'LANG': 'C.UTF-8',
-           'LC_ALL': 'C.UTF-8'}
     argv = [str(binary), '--no-animation', *scene.args]
     captures = {}
-    tmux.start('scene-' + scene.name, argv, scene.cols, scene.rows, env)
+    tmux.start('scene-' + scene.name, argv, scene.cols, scene.rows, ENV)
     try:
         for step in scene.steps:
             before = tmux.capture()
@@ -739,7 +815,7 @@ def probe_help(tmux: Tmux, binary: pathlib.Path) -> bool:
     scene = Scene('probe', '', ['report', REPORT_RUN], [])
     tmux.start('probe', [str(binary), '--no-animation', *scene.args], 120, 34, {'TERM': 'xterm-256color'})
     try:
-        base = tmux.wait_for(contains('Stages'), 'report overview', 30)
+        base = tmux.wait_for(contains('STAGES'), 'report overview', 30)
         tmux.keys('?')
         deadline = time.monotonic() + 3
         while time.monotonic() < deadline:
@@ -785,16 +861,16 @@ def main(argv: Optional[list] = None) -> int:
         return 2
 
     report_run = args.report_run.resolve() if args.report_run else find_report_run()
-    if report_run is None and any('report' in s.needs for s in selected):
+    wants_report = any('report' in s.needs for s in selected)
+    if report_run is None and wants_report:
+        report_run = record_report_run(binary)
+    if report_run is None and wants_report:
         print('note: saved example run %s not found; skipping report scenes '
               '(pass --report-run DIR)' % REPORT_RUN, file=sys.stderr)
         selected = [s for s in selected if 'report' not in s.needs]
 
     demo = prepare_demo(report_run)
-    conf = demo / '.tmux.conf'
-    conf.write_text('set -g status off\nset -g remain-on-exit on\nset -g history-limit 0\n'
-                    'set -g default-terminal tmux-256color\nset -g escape-time 0\n', encoding='utf-8')
-    tmux = Tmux(demo, conf)
+    tmux = open_tmux(demo)
     out_dir = args.out if args.out.is_absolute() else (pathlib.Path.cwd() / args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
 
