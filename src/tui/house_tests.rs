@@ -48,9 +48,9 @@ fn wide_report_has_a_column_for_the_run_and_its_checks() {
         assert!(wide[0].trim_end().ends_with("stage 3 of 3"), "{}", wide[0]);
         let run = wide.join("\n");
         for fact in [
-            "profile    system",
-            "scenario   clean",
-            "stage      exercise",
+            "profile     system",
+            "scenario    clean",
+            "stage       exercise",
         ] {
             assert!(run.contains(fact), "{fact}\n{run}");
         }
@@ -496,5 +496,197 @@ fn save_copy_shows_the_filename_on_very_small_terminals() {
             let screen = rows(&app, 60, height).join("\n");
             assert!(screen.contains("Filename:"), "{height}\n{screen}");
         }
+    });
+}
+
+fn file(size: u64) -> crate::snapshot::FileEntry {
+    crate::snapshot::FileEntry {
+        kind: crate::model::FileKind::File,
+        mode: 0o755,
+        uid: 10001,
+        gid: 10001,
+        size,
+        sha256: Some("0e5a44e0d002d83b782d57c776adb4d9995b9007f4fbbdf35bf588d5c466a1b2".into()),
+        link_target: None,
+    }
+}
+fn files() -> App {
+    use crate::snapshot::{ChangeKind, FileChange, ObservationStatus, Snapshot};
+    let mut report = attention_report();
+    let mut command = ux::command_report().scenarios[0].stages[0].commands[0].clone();
+    command.exit_status = Some(0);
+    let stage = &mut report.scenarios[2].stages[2];
+    stage.commands.push(command);
+    stage.baseline_diff = vec![
+        FileChange {
+            path: "/home/theseus/.local/bin/sample-cli".into(),
+            kind: ChangeKind::Added,
+            before: None,
+            after: Some(file(1058)),
+        },
+        FileChange {
+            path: format!("/home/theseus/{}", "deep/".repeat(60)),
+            kind: ChangeKind::Removed,
+            before: Some(file(7)),
+            after: None,
+        },
+    ];
+    stage.snapshots = vec![
+        Snapshot {
+            root: "/workspace".into(),
+            completeness: ObservationStatus::Complete,
+            entries: [("/workspace/tool".to_owned(), file(12))].into(),
+        },
+        Snapshot::incomplete("/usr/local/bin", "Docker timed out"),
+    ];
+    let mut app = App::open_saved(report, PathBuf::from("/saved"));
+    app.focus = Focus::Evidence;
+    app.tab = Tab::Files;
+    app.evidence_index = 0;
+    app.sync_view();
+    app
+}
+const NO_DEBUG: [&str; 5] = ["FileEntry", "Some(", "None", "{ ", "Incomplete"];
+
+#[test]
+fn files_read_as_file_facts_with_the_hash_in_the_detail() {
+    looks(|_| {
+        let app = files();
+        let screen = rows(&app, FULL.0, FULL.1);
+        let text = screen.join("\n");
+        let change = "added  /home/theseus/.local/bin/sample-cli  file  0755  10001:10001  1058 B";
+        assert_eq!(count(&screen, change), 2, "record and detail\n{text}");
+        for wanted in [
+            "/workspace/tool  file  0755  10001:10001  12 B",
+            "Observation /workspace: complete",
+            "Observation /usr/local/bin: incomplete, Docker timed out",
+            "before: none",
+        ] {
+            assert_eq!(count(&screen, wanted), 1, "{wanted}\n{text}");
+        }
+        let hash = "0e5a44e0d002d83b782d57c776adb4d9995b9007f4fbbdf35bf588d5c466a1b2";
+        assert_eq!(count(&screen, hash), 1, "{text}");
+        for debug in NO_DEBUG {
+            assert!(!text.contains(debug), "{debug}\n{text}");
+        }
+    });
+}
+
+#[test]
+fn observations_and_commands_show_no_rust_debug_output() {
+    let mut app = files();
+    for tab in Tab::ALL {
+        app.tab = tab;
+        for index in 0..12 {
+            app.evidence_index = index;
+            app.sync_view();
+            let text = rows(&app, FULL.0, FULL.1).join("\n");
+            for debug in NO_DEBUG {
+                assert!(!text.contains(debug), "{debug} in {tab:?}\n{text}");
+            }
+        }
+    }
+    app.tab = Tab::Stages;
+    app.sync_view();
+    let text = rows(&app, FULL.0, FULL.1).join("\n");
+    assert!(
+        text.contains("Observation /workspace: complete (1 entry)"),
+        "{text}"
+    );
+}
+
+#[test]
+fn rows_that_do_not_fit_end_in_an_ellipsis() {
+    looks(|_| {
+        let app = files();
+        for (width, height) in [FULL, (120, 40), (80, 30)] {
+            rows(&app, width, height);
+            let hit = app.hits.borrow().records.unwrap();
+            let screen = rows(&app, width, height);
+            let cut = screen[hit.area.y as usize + 1 - hit.first]
+                .chars()
+                .skip(hit.area.x.into())
+                .take(hit.area.width.into())
+                .collect::<String>();
+            assert!(
+                cut.trim_end_matches([' ', '│']).ends_with('…'),
+                "{width}x{height} {cut}"
+            );
+        }
+    });
+}
+
+#[test]
+fn run_values_share_a_column_beside_their_labels() {
+    let mut report = attention_report();
+    report.run_id = "1798115664958422074-3786123".into();
+    report.scenarios[2].stages[2].name = "target_installed:after_checks".into();
+    let app = App::open_saved(report, PathBuf::from("/saved"));
+    looks(|_| {
+        let text = rows(&app, FULL.0, FULL.1).join("\n");
+        for fact in [
+            "scenario    clean",
+            "id          1798115664958422074-3786123",
+            "stage       target_installed:after_checks",
+            "passed      ",
+            "incomplete  0",
+        ] {
+            assert!(text.contains(fact), "{fact}\n{text}");
+        }
+    });
+}
+
+#[test]
+fn preview_path_stays_in_the_value_column() {
+    looks(|_| {
+        let screen = rows(&recipe_preview(), FULL.0, FULL.1);
+        let column = |needle: &str| {
+            let row = screen.iter().find(|r| r.contains(needle)).unwrap();
+            row.split(needle).next().unwrap().chars().count()
+        };
+        let label = column("XDG_DATA_HOME ");
+        assert_eq!(column("PATH               /home"), label);
+        assert_eq!(column("/usr/local/bin:/usr/bin:/bin "), label + 19);
+    });
+}
+
+#[test]
+fn panes_that_hold_more_say_so() {
+    looks(|_| {
+        let mut app = recipe_preview();
+        for (width, height) in [FULL, (100, 30)] {
+            app.scroll = 0;
+            let top = rows(&app, width, height).join("\n");
+            assert!(top.contains("more below"), "{top}");
+            app.scroll = 400;
+            let end = rows(&app, width, height).join("\n");
+            assert!(!end.contains("more below"), "{end}");
+        }
+    });
+}
+
+#[test]
+fn help_has_air_around_its_title_and_one_left_edge() {
+    filled(|| {
+        let mut app = saved();
+        app.help = true;
+        let screen = rows(&app, FULL.0, FULL.1);
+        let find = |needle: &str| {
+            let y = screen.iter().position(|r| r.contains(needle)).unwrap();
+            let x = screen[y].split(needle).next().unwrap().chars().count();
+            (x, y)
+        };
+        let title = find("Help — ? or Esc closes");
+        let section = find("Navigate");
+        assert_eq!(title.0, section.0);
+        assert_eq!(section.1, title.1 + 2, "an empty row below the title");
+        let mut terminal = Terminal::new(TestBackend::new(FULL.0, FULL.1)).unwrap();
+        terminal.draw(|frame| render(frame, &app)).unwrap();
+        let raised = |x: usize, y: usize| {
+            terminal.backend().buffer()[(x as u16, y as u16)].bg
+                == terminal.backend().buffer()[(title.0 as u16, title.1 as u16)].bg
+        };
+        assert!(raised(title.0, title.1 - 1) && !raised(title.0, title.1 - 2));
+        assert!(raised(title.0 - 3, title.1) && !raised(title.0 - 4, title.1));
     });
 }

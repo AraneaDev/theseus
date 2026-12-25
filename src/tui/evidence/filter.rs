@@ -91,7 +91,7 @@ impl FilterIndex {
             .take(limit.min(SUMMARY_ROWS))
             .map(|r| Summary {
                 key: r.key,
-                text: r.record.summary(bytes),
+                text: r.record.headline(bytes),
             })
             .collect()
     }

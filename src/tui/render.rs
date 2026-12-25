@@ -77,8 +77,11 @@ fn mode(frame: &mut Frame, app: &App) {
     }
     let look = Look::of(frame);
     let columns = frame.area().width;
-    let side = app.report.is_some() && side_column(app, columns, look);
-    let (screen, status, right) = header(app, columns, side);
+    let side = app
+        .report
+        .as_ref()
+        .and_then(|_| side_column(app, columns, look));
+    let (screen, status, right) = header(app, columns, side.is_some());
     let header = chrome::header(screen, status, right, columns);
     let footer = theme::footer(&footer_status(app), &hints(app), columns.saturating_sub(1));
     let main = chrome::frame(frame, header, footer, look);
@@ -121,22 +124,26 @@ pub(super) fn document(
     let pane = Pane::new(area, look);
     chrome::draw(frame, &[pane], look);
     let (head, rest) = pane.parts(look);
-    frame.render_widget(chrome::heading(title, "", true, look), head);
-    frame.render_widget(
-        body.wrap(Wrap { trim: false }).scroll((app.scroll, 0)),
-        rest,
-    );
+    let body = body.wrap(Wrap { trim: false });
+    let more = chrome::more_below(body.line_count(rest.width.max(1)), rest.height, app.scroll);
+    frame.render_widget(chrome::heading(title, more, true, look), head);
+    frame.render_widget(body.scroll((app.scroll, 0)), rest);
     chrome::extend_sunken(frame, rest);
     app.hits.borrow_mut().scroll = Some(area);
 }
-/// Width of the column with the run and its checks.
+/// Widths of the column with the run and its checks. In the wide one a run id
+/// and the longest stage names of the engine fit beside their labels.
 const SIDE: u16 = 38;
+const WIDE_SIDE: u16 = 48;
 /// Whether the run and its checks get that column: only when it fits whole and
 /// leaves the evidence readable. Otherwise the header carries both.
-fn side_column(app: &App, width: u16, look: Look) -> bool {
+fn side_column(app: &App, width: u16, look: Look) -> Option<u16> {
     let gaps = if look.filled { 4 } else { 0 };
-    let rest = SIDE + gaps + selector_width(&selector_rows(app), width, look);
-    look.tall && width >= chrome::WIDE && width.saturating_sub(rest) >= chrome::READABLE
+    let selector = selector_width(&selector_rows(app), width, look);
+    [WIDE_SIDE, SIDE].into_iter().find(|side| {
+        let rest = side + gaps + selector;
+        look.tall && width >= chrome::WIDE && width.saturating_sub(rest) >= chrome::READABLE
+    })
 }
 /// The preview in panels. Draws nothing and returns false when a side panel
 /// would cut off part of the recipe or squeeze the commands; the single column
@@ -151,7 +158,7 @@ fn preview_panels(frame: &mut Frame, app: &App, area: Rect, look: Look) -> bool 
         &[
             Constraint::Length(40),
             Constraint::Min(1),
-            Constraint::Length(55),
+            Constraint::Length(super::preview_doc::ENVIRONMENT + 6),
         ],
         look,
     );
@@ -195,9 +202,11 @@ fn preview_panels(frame: &mut Frame, app: &App, area: Rect, look: Look) -> bool 
     for (i, (title, pane, doc)) in parts.into_iter().enumerate() {
         let steps = i == 2;
         let (head, body) = pane.parts(look);
-        frame.render_widget(chrome::heading(title, "", steps, look), head);
         let scroll = if steps { app.scroll } else { 0 };
-        frame.render_widget(text(doc).scroll((scroll, 0)), body);
+        let text = text(doc);
+        let more = chrome::more_below(text.line_count(body.width.max(1)), body.height, scroll);
+        frame.render_widget(chrome::heading(title, more, steps, look), head);
+        frame.render_widget(text.scroll((scroll, 0)), body);
         chrome::extend_sunken(frame, body);
     }
     app.hits.borrow_mut().scroll = Some(columns[1]);
@@ -212,7 +221,7 @@ pub(super) fn top_height(area: Rect, longest: usize, look: Look) -> u16 {
         .min(area.height / 2)
         .max(chrome_rows + 1)
 }
-fn report(frame: &mut Frame, app: &App, area: Rect, side: bool, look: Look) {
+fn report(frame: &mut Frame, app: &App, area: Rect, side: Option<u16>, look: Look) {
     let rows = selector_rows(app);
     let split = |area, direction, constraints: &[Constraint]| {
         chrome::split(area, direction, constraints, look)
@@ -258,9 +267,7 @@ fn report(frame: &mut Frame, app: &App, area: Rect, side: bool, look: Look) {
         Constraint::Length(selector_width(&rows, area.width, look)),
         Constraint::Min(1),
     ];
-    if side {
-        constraints.push(Constraint::Length(SIDE));
-    }
+    constraints.extend(side.map(Constraint::Length));
     let columns = split(area, Direction::Horizontal, &constraints);
     let records = record_count(app, Pane::new(columns[1], look).inner.width);
     let run = columns.get(2).map_or_else(Vec::new, |column| {
@@ -282,7 +289,7 @@ fn report(frame: &mut Frame, app: &App, area: Rect, side: bool, look: Look) {
     chrome::draw(frame, &panes, look);
     selectors(frame, app, [panes[0], panes[1]], rows, look);
     evidence_panes(frame, app, panes[2], panes[3], look);
-    if side {
+    if side.is_some() {
         let total = app.report.as_ref().map_or(0, |r| {
             counts(r).iter().map(|(_, count)| count).sum::<usize>()
         });
@@ -302,22 +309,23 @@ fn fact(label: &str, value: Span<'static>) -> Line<'static> {
         value,
     ])
 }
-const FACT_LABEL: usize = 11;
-/// A fact whose value goes below its label, over as many lines as it needs,
-/// when it does not fit beside it.
+const FACT_LABEL: usize = 12;
+/// A fact whose value goes indented below its label, over as many lines as it
+/// needs, when it does not fit beside it.
 fn long_fact(label: &str, value: &str, width: u16) -> Vec<Line<'static>> {
     let value = projection(value, 256).replace(['\n', '\t'], " ");
     let width = usize::from(width).max(1);
     if FACT_LABEL + Span::raw(value.as_str()).width() <= width {
         return vec![fact(label, Span::raw(value))];
     }
+    const INDENT: &str = "  ";
     let mut lines = vec![fact(label, Span::raw(""))];
-    let mut row = String::new();
+    let mut row = String::from(INDENT);
     for c in value.chars() {
         row.push(c);
         if Span::raw(row.as_str()).width() > width {
             row.pop();
-            lines.push(Line::raw(std::mem::take(&mut row)));
+            lines.push(Line::raw(std::mem::replace(&mut row, INDENT.into())));
             row.push(c);
         }
     }
@@ -919,7 +927,6 @@ pub(super) fn record_panes(
         if count == 0 { 0 } else { selected + 1 }
     );
     let (head, rest) = detail.parts(look);
-    frame.render_widget(chrome::heading("Detail", &note, false, look), head);
     // Same line split as `Text::from(&str)`, so wrapping and scroll bounds match.
     let body = if needle.is_empty() {
         Text::from(view.body.as_str())
@@ -941,10 +948,15 @@ pub(super) fn record_panes(
         Constraint::Length(label_height),
     ])
     .areas(rest);
-    let maximum = body
-        .line_count(text.width.max(1))
+    let lines = body.line_count(text.width.max(1));
+    let maximum = lines
         .saturating_sub(text.height as usize)
         .min(u16::MAX as usize) as u16;
-    frame.render_widget(body.scroll((view.scroll.min(maximum), 0)), text);
+    let scroll = view.scroll.min(maximum);
+    let more = chrome::more_below(lines, text.height, scroll);
+    let gap = if more.is_empty() { "" } else { "  " };
+    let note = format!("{note}{gap}{more}");
+    frame.render_widget(chrome::heading("Detail", &note, false, look), head);
+    frame.render_widget(body.scroll((scroll, 0)), text);
     frame.render_widget(label, foot);
 }

@@ -115,7 +115,7 @@ def session(root, policy=None, saved=None, legacy=False):
             expected = b'Compatible downgrade passed' if policy == 'compatible' else b'Declared rejection checks passed'
             until(lambda: expected in rendered())
             if policy == 'rejection':
-                until(lambda: b'actual=Some(9)' in rendered() and b'expected=9' in rendered() and b'matched=true' in rendered())
+                until(lambda: b'actual=9' in rendered() and b'expected=9' in rendered() and b'matched=true' in rendered())
                 attempt = scenario['stages'][index]['commands'][0]
                 assert attempt['outcome'] == 'expected_rejection' and attempt['exit_status'] == 9
                 assert attempt['rejection']['stdout_matched']

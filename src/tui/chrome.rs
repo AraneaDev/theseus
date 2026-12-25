@@ -217,6 +217,14 @@ pub(super) fn heading(title: &str, note: &str, focused: bool, look: Look) -> Lin
     Line::from(spans)
 }
 
+/// The note for text that goes on below its pane.
+pub(super) fn more_below(lines: usize, rows: u16, scroll: u16) -> &'static str {
+    if lines > usize::from(rows) + usize::from(scroll) {
+        "↓ more below"
+    } else {
+        ""
+    }
+}
 fn width(spans: &[Span<'_>]) -> usize {
     spans.iter().map(Span::width).sum()
 }

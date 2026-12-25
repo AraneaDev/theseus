@@ -7,12 +7,10 @@ use super::{
 use ratatui::{
     Frame,
     buffer::Buffer,
-    layout::{Constraint, Flex, Layout, Rect},
+    layout::{Constraint, Flex, Layout, Margin, Rect},
     style::{Color, Modifier, Style},
     text::{Line, Span},
-    widgets::{
-        Block, BorderType, Clear, List, ListItem, ListState, Padding, Paragraph, Tabs, Wrap,
-    },
+    widgets::{Block, BorderType, Clear, List, ListItem, ListState, Paragraph, Tabs, Wrap},
 };
 use std::{
     ffi::OsStr,
@@ -143,6 +141,7 @@ fn row(
     selected: bool,
     focused: bool,
     look: Look,
+    width: u16,
 ) -> ListItem<'static> {
     let mark = mark.map(|(glyph, color)| Span::styled(format!("{glyph} "), tone(color)));
     let lead = if look.filled {
@@ -159,12 +158,41 @@ fn row(
         [mark, Some(Span::raw("  ")), None]
     };
     line.spans.splice(0..0, lead.into_iter().flatten());
+    end_in_ellipsis(&mut line, width.into());
     let item = ListItem::new(line);
     if selected {
         item.style(selected_text())
     } else {
         item
     }
+}
+/// Cut a line that is wider than its row, and say so.
+fn end_in_ellipsis(line: &mut Line<'static>, width: usize) {
+    if line.width() <= width || width == 0 {
+        return;
+    }
+    let mut room = width - 1;
+    let mut kept = Vec::new();
+    for span in std::mem::take(&mut line.spans) {
+        if span.width() <= room {
+            room -= span.width();
+            kept.push(span);
+            continue;
+        }
+        let mut text = String::new();
+        for grapheme in span.styled_graphemes(Style::default()) {
+            let wide = Span::raw(grapheme.symbol).width();
+            if wide > room {
+                break;
+            }
+            room -= wide;
+            text.push_str(grapheme.symbol);
+        }
+        text.push('…');
+        kept.push(Span::styled(text, span.style));
+        break;
+    }
+    line.spans = kept;
 }
 /// Draw one-line rows in a pane's `body`. Returns the drawn rows: their area,
 /// the first visible row and the row count.
@@ -196,7 +224,7 @@ pub(super) fn rows(
     let items = rows
         .into_iter()
         .enumerate()
-        .map(|(i, (mark, line))| row(mark, line, i == selected, focused, look));
+        .map(|(i, (mark, line))| row(mark, line, i == selected, focused, look, text.width));
     let mut state = ListState::default().with_selected(Some(selected));
     frame.render_stateful_widget(List::new(items), text, &mut state);
     let at = selected.saturating_sub(state.offset());
@@ -453,7 +481,7 @@ pub(super) fn footer_height(paragraph: &Paragraph<'_>, width: u16) -> u16 {
     paragraph.line_count(width).clamp(1, 3) as u16
 }
 
-const HELP_TITLE: &str = " Help — ? or Esc closes ";
+const HELP_TITLE: &str = "Help — ? or Esc closes";
 fn help_lines(hints: &[Hint]) -> Vec<Line<'static>> {
     let mut lines = Vec::new();
     for group in Group::ALL {
@@ -480,46 +508,74 @@ fn help_lines(hints: &[Hint]) -> Vec<Line<'static>> {
     }
     lines
 }
-/// Centred, bordered key reference drawn over the current mode.
+/// Centred key reference drawn over the current mode: a raised panel where
+/// there are fills, a frame otherwise.
 pub(super) fn help(frame: &mut Frame, hints: &[Hint], scroll: &std::cell::Cell<u16>) {
     let lines = help_lines(hints);
     let area = frame.area();
+    let filled = filled();
     let content = lines
         .iter()
         .map(Line::width)
-        .chain([Span::raw(HELP_TITLE).width()])
+        .chain([Span::raw(HELP_TITLE).width() + 2])
         .max()
         .unwrap_or(0);
-    let width = (u16::try_from(content).unwrap_or(u16::MAX).saturating_add(4)).min(area.width);
-    let paragraph = Paragraph::new(lines).wrap(Wrap { trim: false });
-    let rows = paragraph.line_count(width.saturating_sub(4).max(1)) as u16;
-    let height = rows.saturating_add(2).min(area.height);
-    let max = rows.saturating_sub(height.saturating_sub(2));
-    scroll.set(scroll.get().min(max));
-    let mut block = if filled() {
-        // Same size as the frame it replaces, a shade above the panels.
-        Block::new()
-            .style(panel_fill().bg(RAISED))
-            // The scroll note takes the bottom row when there is one.
-            .padding(Padding::new(2, 2, 0, u16::from(max == 0)))
+    let content = u16::try_from(content).unwrap_or(u16::MAX);
+    // The padding of a panel, or that of the frame when the terminal is narrow.
+    let side = if filled && content.saturating_add(6) <= area.width {
+        3
     } else {
-        Block::bordered()
-            .border_type(BorderType::Thick)
-            .border_style(mint())
-            .padding(Padding::horizontal(1))
-    }
-    .title(Span::styled(HELP_TITLE, accent()));
-    if max > 0 {
-        block = block.title_bottom(Span::styled(" ↑↓ scroll ", secondary()));
-    }
+        2
+    };
+    let width = content.saturating_add(2 * side).min(area.width);
+    let paragraph = Paragraph::new(lines).wrap(Wrap { trim: false });
+    let rows = paragraph.line_count(width.saturating_sub(2 * side).max(1)) as u16;
+    // An empty row above and below the title, like a panel, if all still fits.
+    let air = u16::from(filled && rows.saturating_add(4) <= area.height);
+    let height = rows.saturating_add(2 + 2 * air).min(area.height);
     let [row] = Layout::vertical([Constraint::Length(height)])
         .flex(Flex::Center)
         .areas(area);
     let [rect] = Layout::horizontal([Constraint::Length(width)])
         .flex(Flex::Center)
         .areas(row);
+    let body = rect.inner(Margin::new(side, 1));
+    let body = Rect {
+        y: body.y + 2 * air,
+        height: body.height.saturating_sub(2 * air),
+        ..body
+    };
+    let max = rows.saturating_sub(body.height);
+    scroll.set(scroll.get().min(max));
     frame.render_widget(Clear, rect);
-    frame.render_widget(paragraph.scroll((scroll.get(), 0)).block(block), rect);
+    let title = Span::styled(HELP_TITLE, accent());
+    let note = (max > 0).then(|| Span::styled("↑↓ scroll", secondary()));
+    if filled {
+        frame.render_widget(Block::new().style(panel_fill().bg(RAISED)), rect);
+        let line = |y| {
+            Rect {
+                y,
+                height: 1,
+                ..body
+            }
+            .intersection(rect)
+        };
+        frame.render_widget(title, line(rect.y + air));
+        if let Some(note) = note {
+            frame.render_widget(note, line(rect.bottom().saturating_sub(1)));
+        }
+    } else {
+        let spaced = |span| Line::from(vec![Span::raw(" "), span, Span::raw(" ")]);
+        let mut block = Block::bordered()
+            .border_type(BorderType::Thick)
+            .border_style(mint())
+            .title(spaced(title));
+        if let Some(note) = note {
+            block = block.title_bottom(spaced(note));
+        }
+        frame.render_widget(block, rect);
+    }
+    frame.render_widget(paragraph.scroll((scroll.get(), 0)), body);
 }
 
 /// A lowercase needle for display highlighting; final and ordinary sigma fold
@@ -662,8 +718,9 @@ mod tests {
                 true,
                 true,
                 look,
+                40,
             ),
-            row(None, Line::raw("other"), false, true, look),
+            row(None, Line::raw("other"), false, true, look, 40),
         ])
         .render(area, &mut buffer);
         assert_eq!(buffer[(0, 0)].symbol(), ">");

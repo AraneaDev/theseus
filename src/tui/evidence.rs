@@ -65,17 +65,24 @@ impl<'a> Record<'a> {
         sink.0
     }
     pub fn summary(self, limit: usize) -> String {
-        let limit = limit.clamp(4, paging::DETAIL_BYTES);
-        let mut page = self.page(0, limit).expect("valid summary window");
-        if page.next_offset.is_some() {
-            while page.text.len() + '…'.len_utf8() > limit {
-                page.text.pop();
-            }
-            page.text.push('…');
-        }
-        page.text
+        clip(|out| self.write(out), limit)
+    }
+    /// What a list shows: like `summary`, but only the facts that identify a file.
+    pub fn headline(self, limit: usize) -> String {
+        clip(|out| format::headline(self, out), limit)
     }
     pub(crate) fn write(self, out: &mut dyn fmt::Write) -> fmt::Result {
         format::record(self, out)
     }
+}
+fn clip(format: impl FnOnce(&mut dyn fmt::Write) -> fmt::Result, limit: usize) -> String {
+    let limit = limit.clamp(4, paging::DETAIL_BYTES);
+    let mut page = paging::page(format, 0, limit).expect("valid summary window");
+    if page.next_offset.is_some() {
+        while page.text.len() + '…'.len_utf8() > limit {
+            page.text.pop();
+        }
+        page.text.push('…');
+    }
+    page.text
 }
