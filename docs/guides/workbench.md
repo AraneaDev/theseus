@@ -159,7 +159,7 @@ Every checkpoint has two records:
   visible record summaries and the current detail chunk only.
 - `f` / `F` selects the next/previous problem stage, wrapping around: every
   failed stage (by stage or check outcome), or if none failed every incomplete
-  one, or if none every scenario with review findings — the same precedence a
+  one, or if none every scenario with review findings. That is the same precedence a
   saved report opens with. The status line names the target (`Problem 2/3
   (failed): …`) or says there are none.
 - `y` copies the selected evidence record to the clipboard: a file entry or
