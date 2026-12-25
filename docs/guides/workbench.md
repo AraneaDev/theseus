@@ -126,6 +126,15 @@ During live or saved report viewing:
 
 ![Saved report with an after-checks stage selected and focus on the Files tab, showing the added sample-cli file and its SHA-256 digest](../images/tui-evidence.svg)
 
+The Stages panel shows the names that recipes use, in the order in which they
+ran. `install_base` is a step and `base_installed` is the checkpoint after it.
+The [recipe reference](../reference/recipes.md) lists the order for each
+scenario. Every checkpoint has two records:
+
+- `base_installed` holds the first snapshot and the results of its checks.
+- `base_installed:after_checks` holds a second snapshot, taken after those
+  checks. Compare the two to see whether a check itself changed a file.
+
 - A saved report opens on the first scenario and stage needing attention:
   the first failed one (by stage or check outcome), else the first incomplete
   one, else the first scenario with review findings; a report with none opens
