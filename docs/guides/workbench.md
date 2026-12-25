@@ -126,10 +126,19 @@ During live or saved report viewing:
 
 ![Saved report with an after-checks stage selected and focus on the Files tab, showing the added sample-cli file and its SHA-256 digest](../images/tui-evidence.svg)
 
-The Stages panel shows the names that recipes use, in the order in which they
-ran. `install_base` is a step and `base_installed` is the checkpoint after it.
-The [recipe reference](../reference/recipes.md) lists the order for each
-scenario. Every checkpoint has two records:
+The Stages panel lists the stages in the order in which they ran. The names are
+the ones in the report. Most of them also appear in the recipe:
+
+- A step, such as `install_base`, runs a command from the recipe.
+- A checkpoint, such as `base_installed`, runs the checks for that moment.
+
+Theseus adds the others itself. `baseline` and `final` are the snapshots before
+the first step and after the last one. A name that starts with `before_` is a
+snapshot that later checks compare with. `restart_after_interrupt` restarts the
+same container after an interrupted install or upgrade. The
+[recipe reference](../reference/recipes.md) lists the order for each scenario.
+
+Every checkpoint has two records:
 
 - `base_installed` holds the first snapshot and the results of its checks.
 - `base_installed:after_checks` holds a second snapshot, taken after those
