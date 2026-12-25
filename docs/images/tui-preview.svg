@@ -4,7 +4,7 @@
 <rect width="1920" height="1080" fill="#08090b"/>
 <rect x="36" y="54" width="336" height="72" fill="#191d26"/>
 <rect x="388.8" y="54" width="1016.4" height="126" fill="#191d26"/>
-<rect x="1422" y="54" width="462" height="288" fill="#191d26"/>
+<rect x="1422" y="54" width="462" height="270" fill="#191d26"/>
 <rect x="36" y="126" width="25.2" height="18" fill="#191d26"/>
 <rect x="61.2" y="126" width="50.4" height="18" fill="#16352d"/>
 <rect x="111.6" y="126" width="8.4" height="18" fill="#191d26"/>
@@ -19,7 +19,7 @@
 <rect x="388.8" y="180" width="25.2" height="18" fill="#191d26"/>
 <rect x="414" y="180" width="966" height="18" fill="#10141a"/>
 <rect x="1380" y="180" width="25.2" height="18" fill="#191d26"/>
-<rect x="36" y="198" width="336" height="144" fill="#191d26"/>
+<rect x="36" y="198" width="336" height="126" fill="#191d26"/>
 <rect x="388.8" y="198" width="1016.4" height="36" fill="#191d26"/>
 <rect x="388.8" y="234" width="25.2" height="18" fill="#191d26"/>
 <rect x="414" y="234" width="966" height="18" fill="#10141a"/>
@@ -29,12 +29,12 @@
 <rect x="414" y="288" width="966" height="18" fill="#10141a"/>
 <rect x="1380" y="288" width="25.2" height="18" fill="#191d26"/>
 <rect x="388.8" y="306" width="1016.4" height="36" fill="#191d26"/>
+<rect x="36" y="342" width="336" height="666" fill="#191d26"/>
 <rect x="388.8" y="342" width="25.2" height="18" fill="#191d26"/>
 <rect x="414" y="342" width="966" height="18" fill="#10141a"/>
 <rect x="1380" y="342" width="25.2" height="18" fill="#191d26"/>
-<rect x="36" y="360" width="336" height="648" fill="#191d26"/>
+<rect x="1422" y="342" width="462" height="666" fill="#191d26"/>
 <rect x="388.8" y="360" width="1016.4" height="36" fill="#191d26"/>
-<rect x="1422" y="360" width="462" height="648" fill="#191d26"/>
 <rect x="388.8" y="396" width="25.2" height="18" fill="#191d26"/>
 <rect x="414" y="396" width="966" height="18" fill="#10141a"/>
 <rect x="1380" y="396" width="25.2" height="18" fill="#191d26"/>
@@ -56,7 +56,7 @@
 <rect x="1380" y="954" width="25.2" height="18" fill="#191d26"/>
 <rect x="388.8" y="972" width="1016.4" height="36" fill="#191d26"/>
 <text y="31.5"><tspan x="27.6" textLength="16.8" class="c0">試</tspan><tspan x="52.8" textLength="58.8" class="c1">theseus</tspan><tspan x="136.8" textLength="8.4" class="c2">▸</tspan><tspan x="153.6" textLength="58.8" class="c3">preview</tspan><tspan x="237.6" textLength="168" class="c4">sample-cli lifecycle</tspan><tspan x="1640.4" textLength="252" class="c3">Preview — no commands executed</tspan></text>
-<text y="85.5"><tspan x="61.2" textLength="67.2" class="c5">WILL RUN</tspan><tspan x="414" textLength="42" class="c5">STEPS</tspan><tspan x="1447.2" textLength="92.4" class="c5">ENVIRONMENT</tspan></text>
+<text y="85.5"><tspan x="61.2" textLength="67.2" class="c5">WILL RUN</tspan><tspan x="414" textLength="42" class="c5">STEPS</tspan><tspan x="472.8" textLength="100.8" class="c3">↓ more below</tspan><tspan x="1447.2" textLength="92.4" class="c5">ENVIRONMENT</tspan></text>
 <text y="121.5"><tspan x="61.2" textLength="67.2" class="c3">profiles</tspan><tspan x="414" textLength="50.4" class="c0">[user]</tspan><tspan x="1447.2" textLength="126" class="c3">Runtime UID/GID</tspan><tspan x="1606.8" textLength="92.4" class="c6">10001:10001</tspan></text>
 <text y="139.5"><tspan x="61.2" textLength="126" class="c7">[user] [system]</tspan><tspan x="414" textLength="42" class="c8">Steps</tspan><tspan x="1606.8" textLength="193.2" class="c3">system installation 0:0</tspan></text>
 <text y="157.5"><tspan x="61.2" textLength="75.6" class="c3">scenarios</tspan><tspan x="430.8" textLength="100.8" class="c5">install_base</tspan><tspan x="548.4" textLength="33.6" class="c3">120s</tspan><tspan x="1447.2" textLength="33.6" class="c3">HOME</tspan><tspan x="1606.8" textLength="109.2" class="c6">/home/theseus</tspan></text>
@@ -64,21 +64,21 @@
 <text y="193.5"><tspan x="61.2" textLength="75.6" class="c7">[upgrade]</tspan><tspan x="447.6" textLength="260.4" class="c6">sh /inputs/base/install.sh user</tspan><tspan x="1447.2" textLength="126" class="c3">XDG_CONFIG_HOME</tspan><tspan x="1606.8" textLength="176.4" class="c6">/home/theseus/.config</tspan></text>
 <text y="211.5"><tspan x="430.8" textLength="117.6" class="c5">install_target</tspan><tspan x="565.2" textLength="33.6" class="c3">120s</tspan><tspan x="1447.2" textLength="109.2" class="c3">XDG_DATA_HOME</tspan><tspan x="1606.8" textLength="218.4" class="c6">/home/theseus/.local/share</tspan></text>
 <text y="229.5"><tspan x="447.6" textLength="218.4" class="c3">env THESEUS_FIXTURE_FAULT=</tspan><tspan x="1447.2" textLength="117.6" class="c3">XDG_CACHE_HOME</tspan><tspan x="1606.8" textLength="168" class="c6">/home/theseus/.cache</tspan></text>
-<text y="247.5"><tspan x="447.6" textLength="277.2" class="c6">sh /inputs/target/install.sh user</tspan><tspan x="1447.2" textLength="33.6" class="c3">PATH</tspan></text>
-<text y="265.5"><tspan x="430.8" textLength="75.6" class="c5">configure</tspan><tspan x="523.2" textLength="33.6" class="c3">120s</tspan><tspan x="1447.2" textLength="411.6" class="c6">/home/theseus/.local/bin:/usr/local/bin:/usr/bin:</tspan></text>
-<text y="283.5"><tspan x="447.6" textLength="218.4" class="c3">env THESEUS_FIXTURE_FAULT=</tspan><tspan x="1447.2" textLength="33.6" class="c6">/bin</tspan></text>
-<text y="301.5"><tspan x="447.6" textLength="168" class="c6">sample-cli configure</tspan><tspan x="1447.2" textLength="142.8" class="c3">Working directory</tspan><tspan x="1606.8" textLength="84" class="c6">/workspace</tspan></text>
+<text y="247.5"><tspan x="447.6" textLength="277.2" class="c6">sh /inputs/target/install.sh user</tspan><tspan x="1447.2" textLength="33.6" class="c3">PATH</tspan><tspan x="1606.8" textLength="210" class="c6">/home/theseus/.local/bin:</tspan></text>
+<text y="265.5"><tspan x="430.8" textLength="75.6" class="c5">configure</tspan><tspan x="523.2" textLength="33.6" class="c3">120s</tspan><tspan x="1606.8" textLength="235.2" class="c6">/usr/local/bin:/usr/bin:/bin</tspan></text>
+<text y="283.5"><tspan x="447.6" textLength="218.4" class="c3">env THESEUS_FIXTURE_FAULT=</tspan><tspan x="1447.2" textLength="142.8" class="c3">Working directory</tspan><tspan x="1606.8" textLength="84" class="c6">/workspace</tspan></text>
+<text y="301.5"><tspan x="447.6" textLength="168" class="c6">sample-cli configure</tspan></text>
 <text y="319.5"><tspan x="430.8" textLength="58.8" class="c5">upgrade</tspan><tspan x="506.4" textLength="33.6" class="c3">120s</tspan></text>
 <text y="337.5"><tspan x="447.6" textLength="218.4" class="c3">env THESEUS_FIXTURE_FAULT=</tspan></text>
 <text y="355.5"><tspan x="447.6" textLength="277.2" class="c6">sh /inputs/target/install.sh user</tspan></text>
-<text y="373.5"><tspan x="430.8" textLength="67.2" class="c5">exercise</tspan><tspan x="514.8" textLength="33.6" class="c3">120s</tspan></text>
-<text y="391.5"><tspan x="61.2" textLength="75.6" class="c5">CONTAINER</tspan><tspan x="447.6" textLength="218.4" class="c3">env THESEUS_FIXTURE_FAULT=</tspan><tspan x="1447.2" textLength="58.8" class="c5">OBSERVE</tspan></text>
-<text y="409.5"><tspan x="447.6" textLength="134.4" class="c6">sample-cli smoke</tspan></text>
-<text y="427.5"><tspan x="61.2" textLength="42" class="c3">image</tspan><tspan x="136.8" textLength="100.8" class="c6">ubuntu:24.04</tspan><tspan x="430.8" textLength="75.6" class="c5">uninstall</tspan><tspan x="523.2" textLength="33.6" class="c3">120s</tspan><tspan x="1447.2" textLength="8.4" class="c0">●</tspan><tspan x="1464" textLength="109.2" class="c6">/home/theseus</tspan></text>
-<text y="445.5"><tspan x="61.2" textLength="58.8" class="c3">network</tspan><tspan x="136.8" textLength="33.6" class="c6">none</tspan><tspan x="447.6" textLength="218.4" class="c3">env THESEUS_FIXTURE_FAULT=</tspan><tspan x="1447.2" textLength="8.4" class="c0">●</tspan><tspan x="1464" textLength="117.6" class="c6">/usr/local/bin</tspan></text>
-<text y="463.5"><tspan x="61.2" textLength="33.6" class="c3">pull</tspan><tspan x="136.8" textLength="42" class="c6">false</tspan><tspan x="447.6" textLength="294" class="c6">sh /inputs/target/uninstall.sh user</tspan></text>
-<text y="481.5"><tspan x="61.2" textLength="33.6" class="c3">base</tspan><tspan x="136.8" textLength="33.6" class="c6">base</tspan><tspan x="414" textLength="50.4" class="c8">Checks</tspan></text>
-<text y="499.5"><tspan x="61.2" textLength="50.4" class="c3">target</tspan><tspan x="136.8" textLength="50.4" class="c6">target</tspan><tspan x="430.8" textLength="42" class="c3">check</tspan><tspan x="481.2" textLength="184.8" class="c5">base_installed-version</tspan><tspan x="674.4" textLength="142.8" class="c3">@ base_installed:</tspan><tspan x="825.6" textLength="84" class="c6">executable</tspan><tspan x="918" textLength="84" class="c8">sample-cli</tspan><tspan x="1010.4" textLength="310.8" class="c6">→ /home/theseus/.local/bin/sample-cli</tspan></text>
+<text y="373.5"><tspan x="61.2" textLength="75.6" class="c5">CONTAINER</tspan><tspan x="430.8" textLength="67.2" class="c5">exercise</tspan><tspan x="514.8" textLength="33.6" class="c3">120s</tspan><tspan x="1447.2" textLength="58.8" class="c5">OBSERVE</tspan></text>
+<text y="391.5"><tspan x="447.6" textLength="218.4" class="c3">env THESEUS_FIXTURE_FAULT=</tspan></text>
+<text y="409.5"><tspan x="61.2" textLength="42" class="c3">image</tspan><tspan x="136.8" textLength="100.8" class="c6">ubuntu:24.04</tspan><tspan x="447.6" textLength="134.4" class="c6">sample-cli smoke</tspan><tspan x="1447.2" textLength="8.4" class="c0">●</tspan><tspan x="1464" textLength="109.2" class="c6">/home/theseus</tspan></text>
+<text y="427.5"><tspan x="61.2" textLength="58.8" class="c3">network</tspan><tspan x="136.8" textLength="33.6" class="c6">none</tspan><tspan x="430.8" textLength="75.6" class="c5">uninstall</tspan><tspan x="523.2" textLength="33.6" class="c3">120s</tspan><tspan x="1447.2" textLength="8.4" class="c0">●</tspan><tspan x="1464" textLength="117.6" class="c6">/usr/local/bin</tspan></text>
+<text y="445.5"><tspan x="61.2" textLength="33.6" class="c3">pull</tspan><tspan x="136.8" textLength="42" class="c6">false</tspan><tspan x="447.6" textLength="218.4" class="c3">env THESEUS_FIXTURE_FAULT=</tspan></text>
+<text y="463.5"><tspan x="61.2" textLength="33.6" class="c3">base</tspan><tspan x="136.8" textLength="33.6" class="c6">base</tspan><tspan x="447.6" textLength="294" class="c6">sh /inputs/target/uninstall.sh user</tspan></text>
+<text y="481.5"><tspan x="61.2" textLength="50.4" class="c3">target</tspan><tspan x="136.8" textLength="50.4" class="c6">target</tspan><tspan x="414" textLength="50.4" class="c8">Checks</tspan></text>
+<text y="499.5"><tspan x="430.8" textLength="42" class="c3">check</tspan><tspan x="481.2" textLength="184.8" class="c5">base_installed-version</tspan><tspan x="674.4" textLength="142.8" class="c3">@ base_installed:</tspan><tspan x="825.6" textLength="84" class="c6">executable</tspan><tspan x="918" textLength="84" class="c8">sample-cli</tspan><tspan x="1010.4" textLength="310.8" class="c6">→ /home/theseus/.local/bin/sample-cli</tspan></text>
 <text y="517.5"><tspan x="464.4" textLength="42" class="c8">args:</tspan><tspan x="514.8" textLength="75.6" class="c6">--version</tspan></text>
 <text y="535.5"><tspan x="464.4" textLength="260.4" class="c3">expected exit: 0; timeout: 120s</tspan></text>
 <text y="553.5"><tspan x="464.4" textLength="285.6" class="c3">stdout contains &quot;sample-cli 1.0.0&quot;</tspan></text>

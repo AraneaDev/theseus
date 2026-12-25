@@ -453,7 +453,17 @@ pub(super) fn panels(app: &App) -> Option<Panels> {
     }
     let mut environment = Doc::new();
     for (name, value, note) in RUNTIME {
-        environment.dim(&format!("{name:<19}")).plain(value);
+        environment.dim(&format!("{name:<19}"));
+        // A long search path goes on in the same column, whole folders at a time.
+        let mut row = 0;
+        for part in value.split_inclusive(':') {
+            if row > 0 && row + part.len() > usize::from(ENVIRONMENT) - 19 {
+                environment.plain(&format!("\n{:19}", ""));
+                row = 0;
+            }
+            environment.plain(part);
+            row += part.len();
+        }
         if !note.is_empty() {
             environment.plain("\n").dim(&format!("{:19}{note}", ""));
         }
@@ -481,6 +491,8 @@ pub(super) fn panels(app: &App) -> Option<Panels> {
     })
 }
 
+/// Text width of the panel with the runtime environment.
+pub(super) const ENVIRONMENT: u16 = 49;
 /// The fixed public runtime environment: name, value and any exception.
 const RUNTIME: [(&str, &str, &str); 7] = [
     ("Runtime UID/GID", "10001:10001", "system installation 0:0"),

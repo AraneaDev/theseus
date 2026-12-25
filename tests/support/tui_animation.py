@@ -284,7 +284,7 @@ def worker_error(s):
 def cached_worker_error(s):
     s.preview()
     s.key(b'r')
-    s.until(lambda: (s.root / 'prepare-ready').is_file() and (s.root / 'prepare-ready').read_bytes() == b'ready' and s.visible('Running Started'))
+    s.until(lambda: (s.root / 'prepare-ready').is_file() and (s.root / 'prepare-ready').read_bytes() == b'ready' and s.visible('Running: started'))
     saved = next(s.root.glob('.theseus-runs/*/report.json'))
     saved.rename(saved.with_name('cached-report.json'))
     saved.mkdir()  # Make the final atomic report rename fail after cached Started.

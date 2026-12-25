@@ -24,7 +24,7 @@ fn event_latches_recovery_and_status_even_when_report_cannot_be_loaded() {
         &mut last,
     );
     assert!(
-        app.status.contains("StageStarted"),
+        app.status.contains("stage started"),
         "event status must not wait for a successful read"
     );
     assert_eq!(last, Some(report_path.clone()));

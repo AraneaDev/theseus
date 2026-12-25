@@ -238,7 +238,7 @@ fn files_and_commands_show_literal_metadata_for_the_selected_stage() {
     let text = screen(&app, 120, 40);
     assert!(text.contains("/bin/upgraded"));
     assert!(text.contains("literal-sha"));
-    assert!(text.contains("uid: 10001"));
+    assert!(text.contains("10001:10001"));
     app.tab = Tab::Commands;
     let text = screen(&app, 120, 40);
     assert!(text.contains("sample-cli"));
@@ -654,7 +654,7 @@ fn downgrade_offline_evidence_shows_actual_refusal_and_declared_marker() {
     run.scenarios.push(s);
     let app = App::offline(run, std::path::PathBuf::new());
     let text = app.items().join("\n");
-    for expected in ["actual=Some(9)", "expected=9", "matched=true", "newer data"] {
+    for expected in ["actual=9", "expected=9", "matched=true", "newer data"] {
         assert!(text.contains(expected), "missing {expected}: {text}");
     }
     assert!(screen(&app, 52, 24).contains("expected=9"));
