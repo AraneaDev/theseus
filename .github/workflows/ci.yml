@@ -47,6 +47,9 @@ jobs:
         if: steps.classify.outputs.docs_only == 'true'
         with:
           node-version: '24'
+      - name: Check the made parts of the README and the site
+        if: steps.classify.outputs.docs_only == 'true'
+        run: node scripts/check-doc-kit.mjs
       - name: Build and verify the documentation
         if: steps.classify.outputs.docs_only == 'true'
         run: |
@@ -96,6 +99,9 @@ jobs:
       - name: Check that the UI kit is an unchanged copy
         if: runner.os == 'Linux'
         run: node scripts/check-ui-kit.mjs src/tui/kit
+      - name: Check the made parts of the README and the site
+        if: runner.os == 'Linux'
+        run: node scripts/check-doc-kit.mjs
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
