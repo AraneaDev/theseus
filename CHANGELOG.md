@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.2.2](https://github.com/AraneaDev/theseus/compare/v2.2.1...v2.2.2) (2026-12-25)
+
+
+### Bug Fixes
+
+* take the colours from the shared AraneaDev UI kit ([#58](https://github.com/AraneaDev/theseus/issues/58)) ([e4b6c5a](https://github.com/AraneaDev/theseus/commit/e4b6c5acac65dbd835a0cd09214efbe0b0f0e012))
+
 ## [2.2.1](https://github.com/AraneaDev/theseus/compare/v2.2.0...v2.2.1) (2026-12-24)
 
 
