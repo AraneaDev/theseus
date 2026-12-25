@@ -1,25 +1,21 @@
+<!-- aranea-top:start -->
 <div align="center">
 
-# Theseus
+<h1><picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/media/banner-light.svg">
+  <img src="docs/media/banner.svg" alt="Theseus: What survives a failed upgrade?" width="100%">
+</picture></h1>
 
-<img src="docs/media/mark.svg" width="56" alt="">
+[Install](#install) · [Documentation](https://theseus.aranea.dev) · [Tool page](https://aranea.dev/tools/theseus)
 
-**What survives a failed upgrade?**
-
-[Install](#install) · [Documentation](https://theseus.aranea.dev/) · [Tool page](https://aranea.dev/tools/theseus)
-
-[![Release](https://img.shields.io/github/v/release/AraneaDev/theseus?label=release)](https://github.com/AraneaDev/theseus/releases)
-[![CI](https://img.shields.io/github/actions/workflow/status/AraneaDev/theseus/ci.yml?label=CI)](https://github.com/AraneaDev/theseus/actions/workflows/ci.yml)
-[![License](https://img.shields.io/github/license/AraneaDev/theseus?label=license&color=yellow)](./LICENSE)
-[![Language](https://img.shields.io/github/languages/top/AraneaDev/theseus)](https://github.com/AraneaDev/theseus)
-[![Last commit](https://img.shields.io/github/last-commit/AraneaDev/theseus?label=last%20commit)](https://github.com/AraneaDev/theseus/commits/main)
-[![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows-364fc7)](#install)
-[![Conventional Commits](https://img.shields.io/badge/commits-conventional-fe5196?logo=conventionalcommits&logoColor=white)](https://www.conventionalcommits.org/)
-[![MCP Observatory](https://mcpobservatory.com/servers/github:AraneaDev/theseus/badge.svg)](https://mcpobservatory.com/servers/github:AraneaDev/theseus/security)
-[![Status](https://img.shields.io/badge/status-CLI%20downloads-blue)](#install)
-[![Website](https://img.shields.io/badge/website-aranea.dev-0b7285)](https://aranea.dev/tools/theseus)
+[![Release](https://img.shields.io/github/v/release/AraneaDev/theseus?label=release&labelColor=191d26&color=00744a)](https://github.com/AraneaDev/theseus/releases)
+[![CI](https://img.shields.io/github/actions/workflow/status/AraneaDev/theseus/ci.yml?branch=main&label=CI&labelColor=191d26)](https://github.com/AraneaDev/theseus/actions/workflows/ci.yml)
+[![Tested on Linux, macOS, Windows](https://img.shields.io/badge/tested%20on-Linux%20%7C%20macOS%20%7C%20Windows-5b3fe0?labelColor=191d26)](https://github.com/AraneaDev/theseus/actions/workflows/ci.yml)
+[![License](https://img.shields.io/github/license/AraneaDev/theseus?label=license&labelColor=191d26&color=5b3fe0)](LICENSE)
+[![MCP Observatory](https://mcpobservatory.com/servers/github:AraneaDev/theseus/badge.svg)](https://mcpobservatory.com/servers/github:AraneaDev/theseus)
 
 </div>
+<!-- aranea-top:end -->
 
 Theseus runs an installer in disposable Linux containers. Save the commands, logs and file checks from each stage so you can review a release after the containers are gone.
 
@@ -44,4 +40,12 @@ Validation checks the recipe without running it. Follow the [interrupted upgrade
 
 [Run your first recipe](https://theseus.aranea.dev/get-started/first-run) · [Read the evidence](https://theseus.aranea.dev/reference/evidence)
 
-[License](LICENSE) · [Changelog](https://github.com/AraneaDev/theseus/blob/main/CHANGELOG.md)
+<!-- aranea-end:start -->
+
+---
+
+[Documentation](https://theseus.aranea.dev) · [Changelog](CHANGELOG.md) · [License](LICENSE)
+
+See the other [Aranea tools](https://aranea.dev/tools).
+
+<!-- aranea-end:end -->

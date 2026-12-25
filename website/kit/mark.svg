@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <title>Theseus · 試</title>
+  <rect width="64" height="64" rx="8" fill="#08090b"/>
+  <path d="M10 7H21M5 15H26M9 23H22M9 31H22M10 57V39H22V54H10M27 17H59M26 29H42M34 29V49M25 52L44 46M45 5Q44 43 54 55L59 46" fill="none" stroke="#3bff9e" stroke-width="4" stroke-linejoin="miter"/>
+  <circle cx="56" cy="8" r="3" fill="#957aff"/>
+</svg>
