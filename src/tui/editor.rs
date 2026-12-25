@@ -175,8 +175,8 @@ impl Row {
 
 /// The editor's own keys. `?` is text here, so there is no help hint.
 pub(super) const HINTS: [Hint; 3] = [
-    hint(Group::Editing, "CtrlT", "test", REQUIRED),
-    hint(Group::Editing, "CtrlS", "save", REQUIRED),
+    hint(Group::Editing, "Ctrl-T", "test", REQUIRED),
+    hint(Group::Editing, "Ctrl-S", "save", REQUIRED),
     hint(Group::Editing, "Esc", "close", REQUIRED),
 ];
 impl Editor {
@@ -944,7 +944,7 @@ mod tests {
         assert!(editor.diagnostic().len() <= 256);
         let (text, _) = screen(&editor, 40, 6);
         assert!(text.contains("bad�"));
-        assert!(text.contains("CtrlT"));
+        assert!(text.contains("Ctrl-T"));
         assert!(!text.contains('\u{1b}'));
     }
 

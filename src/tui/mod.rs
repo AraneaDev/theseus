@@ -528,6 +528,16 @@ fn take_work(app: &mut App) -> Result<Option<Work>> {
     app.edit_session = None;
     Ok(Some(Work::Run(recipe, options)))
 }
+fn event_words(kind: engine::EventKind) -> &'static str {
+    match kind {
+        engine::EventKind::Started => "started",
+        engine::EventKind::ScenarioStarted => "scenario started",
+        engine::EventKind::StageStarted => "stage started",
+        engine::EventKind::StageFinished => "stage finished",
+        engine::EventKind::ScenarioFinished => "scenario finished",
+        engine::EventKind::Finished => "finished",
+    }
+}
 // Latch recovery context before scheduling any disk work.
 fn apply_event(
     app: &mut App,
@@ -567,8 +577,8 @@ fn apply_event(
             },
             event.report_path,
             format!(
-                "Running {:?} {} {}",
-                event.kind,
+                "Running: {} {} {}",
+                event_words(event.kind),
                 event.scenario_id.unwrap_or_default(),
                 event.stage.unwrap_or_default()
             ),
@@ -580,8 +590,8 @@ fn apply_event(
                 "Running suite | {} {}",
                 event.variant_id.unwrap_or_default(),
                 event.source.map_or(String::new(), |e| format!(
-                    "{:?} {}",
-                    e.kind,
+                    "{} {}",
+                    event_words(e.kind),
                     e.stage.unwrap_or_default()
                 ))
             ),

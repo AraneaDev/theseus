@@ -203,7 +203,7 @@ fn selected_difference_displays_relative_key_and_both_recorded_metadata_sides() 
         "Different",
         "baseline-sha",
         "candidate-sha",
-        "uid: 10001",
+        "10001:10001",
         "before:",
         "after:",
     ] {

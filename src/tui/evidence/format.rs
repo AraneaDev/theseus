@@ -18,8 +18,11 @@ pub(super) fn record(r: Record<'_>, out: &mut dyn Write) -> fmt::Result {
         ),
         Record::DeclaredRefusal(c, p) => write!(
             out,
-            "Declared refusal: actual={:?} expected={} matched={} marker={:?}",
-            c.exit_status, p.expected_exit, p.stdout_matched, p.stdout_contains
+            "Declared refusal: actual={} expected={} matched={} marker={:?}",
+            Known(c.exit_status),
+            p.expected_exit,
+            p.stdout_matched,
+            p.stdout_contains
         ),
         Record::Interruption(p) => write!(
             out,
@@ -28,29 +31,57 @@ pub(super) fn record(r: Record<'_>, out: &mut dyn Write) -> fmt::Result {
         ),
         Record::Barrier(c) => write!(
             out,
-            "Barrier not reached: ordinary completion exit {:?}",
-            c.exit_status
+            "Barrier not reached: ordinary completion exit {}",
+            Known(c.exit_status)
         ),
-        Record::Finding(f) => write!(out, "Review {} {:?}: {}", f.kind, f.path, f.message),
-        Record::Teardown(t) => write!(out, "Teardown: {t:?}"),
-        Record::IncompleteObservation(s) => write!(out, "{} {:?}", s.root, s.completeness),
-        Record::Observation(s, true) => write!(
-            out,
-            "Observation {}: {:?} ({} entries)",
-            s.root,
-            s.completeness,
-            s.entries.len()
-        ),
-        Record::Observation(s, false) => write!(out, "Observation {} {:?}", s.root, s.completeness),
-        Record::Entry(p, e) => write!(out, "{p}: {e:?}"),
-        Record::Change(label, d) => write!(
-            out,
-            "{label} {:?} {}\nbefore: {:?}\nafter: {:?}",
-            d.kind, d.path, d.before, d.after
-        ),
+        Record::Finding(f) => match &f.path {
+            Some(path) => write!(out, "Review {} {path}: {}", f.kind, f.message),
+            None => write!(out, "Review {}: {}", f.kind, f.message),
+        },
+        Record::Teardown(t) => match t {
+            TeardownStatus::Pending => out.write_str("Teardown: pending"),
+            TeardownStatus::Complete => out.write_str("Teardown: complete"),
+            TeardownStatus::Failed { reason } => write!(out, "Teardown: failed, {reason}"),
+        },
+        Record::IncompleteObservation(s) => write!(out, "{}: {}", s.root, Seen(&s.completeness)),
+        Record::Observation(s, true) => {
+            let count = s.entries.len();
+            write!(
+                out,
+                "Observation {}: {} ({count} {})",
+                s.root,
+                Seen(&s.completeness),
+                if count == 1 { "entry" } else { "entries" }
+            )
+        }
+        Record::Observation(s, false) => {
+            write!(out, "Observation {}: {}", s.root, Seen(&s.completeness))
+        }
+        Record::Entry(_, e) => {
+            headline(r, out)?;
+            e.sha256
+                .as_ref()
+                .map_or(Ok(()), |hash| write!(out, "\nsha256 {hash}"))
+        }
+        Record::Change(_, d) => {
+            headline(r, out)?;
+            for (side, entry) in [("before:", &d.before), ("after: ", &d.after)] {
+                write!(out, "\n{side} ")?;
+                match entry {
+                    Some(e) => {
+                        facts(e, out)?;
+                        if let Some(hash) = &e.sha256 {
+                            write!(out, "  sha256 {hash}")?;
+                        }
+                    }
+                    None => out.write_str("none")?,
+                }
+            }
+            Ok(())
+        }
         Record::Command(c) => write!(
             out,
-            "{} {}: {}\nargv: {:?}\nUID:GID {}:{} account home={} cwd={}\nenv: {:?}\nforwarded env (values hidden): {:?}\nUTC {} | {}ms | exit {:?} | timeout={} cancelled={}\nstdout: {:?}\nstderr: {:?}\nerror: {:?} skipped: {:?}",
+            "{} {}: {}\nargv: {:?}\nUID:GID {}:{} account home={} cwd={}\nenv: {:?}\nforwarded env (values hidden): {:?}\nUTC {} | {}ms | exit {} | timeout={} cancelled={}\nstdout: {}\nstderr: {}\nerror: {}\nskipped: {}",
             c.id,
             c.phase,
             c.outcome,
@@ -63,19 +94,15 @@ pub(super) fn record(r: Record<'_>, out: &mut dyn Write) -> fmt::Result {
             c.forwarded_environment,
             c.started_at,
             c.duration_ms,
-            c.exit_status,
+            Known(c.exit_status),
             c.timed_out,
             c.cancelled,
-            c.stdout,
-            c.stderr,
-            c.error,
-            c.skip_reason
+            Known(c.stdout.as_ref().map(Stored)),
+            Known(c.stderr.as_ref().map(Stored)),
+            Known(c.error.as_ref()),
+            Known(c.skip_reason.as_ref())
         ),
-        Record::Log(c, s, l) => write!(
-            out,
-            "{} {s}: {} ({} bytes, truncated={})",
-            c.id, l.path, l.bytes, l.truncated
-        ),
+        Record::Log(c, s, l) => write!(out, "{} {s}: {}", c.id, Stored(l)),
         Record::Cell(c, m) => {
             let path = m
                 .scopes
@@ -117,14 +144,19 @@ pub(super) fn record(r: Record<'_>, out: &mut dyn Write) -> fmt::Result {
             p.client_artifact,
             p.checkpoints
         ),
-        Record::Artifact(a) => write!(
-            out,
-            "Artifact {}: {} ({} files)\nFile digests: {:?}",
-            a.name,
-            a.sha256,
-            a.files.len(),
-            a.files
-        ),
+        Record::Artifact(a) => {
+            let count = a.files.len();
+            let files = if count == 1 { "file" } else { "files" };
+            write!(out, "Artifact {}: {} ({count} {files})", a.name, a.sha256)?;
+            for file in &a.files {
+                write!(
+                    out,
+                    "\n{}  {} B  sha256 {}",
+                    file.path, file.size, file.sha256
+                )?;
+            }
+            Ok(())
+        }
         Record::Mcp(p) => write!(
             out,
             "MCP {} | {:?} | scope: {} | alias: {}\nClient version: {} | client artifact: {}\nClient claim: {}\nProof boundary: native registration/health and independent typed stdio discovery are separate observations; no authentication, model invocation or tool execution. Whole-container teardown is authoritative containment.\nCheckpoint contracts: {:?}",
@@ -157,6 +189,71 @@ pub(super) fn record(r: Record<'_>, out: &mut dyn Write) -> fmt::Result {
         }
     }
 }
+/// The one-line form for a list: a file's facts without its hash.
+pub(super) fn headline(r: Record<'_>, out: &mut dyn Write) -> fmt::Result {
+    match r {
+        Record::Entry(path, e) => {
+            write!(out, "{path}  ")?;
+            facts(e, out)
+        }
+        Record::Change(label, d) => {
+            let kind = match d.kind {
+                ChangeKind::Added => "added",
+                ChangeKind::Removed => "removed",
+                ChangeKind::Modified => "modified",
+            };
+            write!(out, "{label} {kind}  {}", d.path)?;
+            if let Some(e) = d.after.as_ref().or(d.before.as_ref()) {
+                out.write_str("  ")?;
+                facts(e, out)?;
+            }
+            Ok(())
+        }
+        _ => record(r, out),
+    }
+}
+/// Kind, mode, owner, size and link target, as `ls` would order them.
+fn facts(e: &FileEntry, out: &mut dyn Write) -> fmt::Result {
+    write!(
+        out,
+        "{}  {:04o}  {}:{}  {} B",
+        e.kind, e.mode, e.uid, e.gid, e.size
+    )?;
+    e.link_target
+        .as_ref()
+        .map_or(Ok(()), |target| write!(out, "  -> {target}"))
+}
+/// A value that a record may lack.
+struct Known<T>(Option<T>);
+impl<T: fmt::Display> fmt::Display for Known<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match &self.0 {
+            Some(value) => value.fmt(f),
+            None => f.write_str("none"),
+        }
+    }
+}
+struct Seen<'a>(&'a ObservationStatus);
+impl fmt::Display for Seen<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self.0 {
+            ObservationStatus::Complete => f.write_str("complete"),
+            ObservationStatus::Missing => f.write_str("missing"),
+            ObservationStatus::Incomplete { reason } => write!(f, "incomplete, {reason}"),
+        }
+    }
+}
+struct Stored<'a>(&'a LogReference);
+impl fmt::Display for Stored<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Self(log) = self;
+        write!(
+            f,
+            "{} ({} bytes, truncated={})",
+            log.path, log.bytes, log.truncated
+        )
+    }
+}
 fn check(c: &CheckResult, out: &mut dyn Write) -> fmt::Result {
     write!(out, "{} {}: {}", c.id, c.outcome, c.message)?;
     if let Some(p) = &c.command_expectation {
@@ -174,8 +271,8 @@ fn check(c: &CheckResult, out: &mut dyn Write) -> fmt::Result {
         if let Some(proof) = &c.json_expectation {
             write!(
                 out,
-                " exit={:?}/{} complete={} utf8={} cap={} parse={:?} verified={}\nAssertions: {:?}\nObservations: {:?}",
-                proof.observed_exit,
+                " exit={}/{} complete={} utf8={} cap={} parse={:?} verified={}\nAssertions: {:?}\nObservations: {:?}",
+                Known(proof.observed_exit),
                 proof.expected_exit,
                 proof.complete,
                 proof.utf8,

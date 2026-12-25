@@ -81,7 +81,7 @@ fn jump_keys_cycle_problems_in_first_failure_precedence() {
     assert_eq!(app.filter_draft, "f");
 }
 
-fn command_report() -> RunReport {
+pub(super) fn command_report() -> RunReport {
     let mut report = RunReport::new("copy");
     let mut scenario = ScenarioReport::new("user-clean", ProfileName::User, ScenarioKind::Clean);
     let mut stage = StageReport::new("install");
