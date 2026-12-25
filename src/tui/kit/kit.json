@@ -1,0 +1,10 @@
+{
+  "version": "0.3.0",
+  "outputs": [
+    "rust"
+  ],
+  "imports": "plain",
+  "files": {
+    "colours.rs": "625140fe3eef2c6e3fb9b90f9ac70aae5de539589e1b926394f82e1aa2d4b76e"
+  }
+}

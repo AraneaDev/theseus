@@ -2,7 +2,7 @@
 //! Every caller passes text that is already bounded; this module sanitizes it.
 use super::{
     chrome::{Look, Pane},
-    safe_text,
+    colours, safe_text,
 };
 use ratatui::{
     Frame,
@@ -55,12 +55,14 @@ pub(super) fn strip_colour(buffer: &mut Buffer) {
     }
 }
 
-// Knossos palette shared with Nekyia and Phrourion. Leave the user's
-// terminal background alone when RGB support isn't advertised.
+/// The house style's colours for a terminal that shows them all.
+const KIT: colours::Colours = colours::DARK;
+// Leave the user's terminal background alone when RGB support isn't advertised.
 struct Palette {
     mint: Color,
     lavender: Color,
     warning: Color,
+    wrong: Color,
     quiet: Color,
     selected: Style,
 }
@@ -69,24 +71,18 @@ fn truecolor(colorterm: &str) -> bool {
 }
 fn palette(colorterm: &str) -> Palette {
     let bold = Style::default().add_modifier(Modifier::BOLD);
-    if truecolor(colorterm) {
-        Palette {
-            mint: Color::Rgb(59, 255, 158),
-            lavender: Color::Rgb(184, 168, 255),
-            warning: Color::Rgb(229, 192, 123),
-            quiet: Color::Rgb(116, 128, 138),
-            selected: bold
-                .fg(Color::Rgb(237, 243, 246))
-                .bg(Color::Rgb(22, 53, 45)),
-        }
+    let (kit, selected) = if truecolor(colorterm) {
+        (KIT, bold.fg(KIT.text).bg(KIT.selected))
     } else {
-        Palette {
-            mint: Color::LightGreen,
-            lavender: Color::LightMagenta,
-            warning: Color::Yellow,
-            quiet: Color::DarkGray,
-            selected: bold,
-        }
+        (colours::BASIC, bold)
+    };
+    Palette {
+        mint: kit.accent,
+        lavender: kit.second,
+        warning: kit.look,
+        wrong: kit.wrong,
+        quiet: kit.quiet,
+        selected,
     }
 }
 static COLORTERM: LazyLock<String> =
@@ -112,9 +108,7 @@ pub(super) fn filled() -> bool {
 /// Panel colours, used only when `filled`. The text colour comes along: the
 /// terminal's own may be dark.
 pub(super) fn panel_fill() -> Style {
-    Style::default()
-        .fg(Color::Rgb(213, 217, 224))
-        .bg(Color::Rgb(25, 29, 38))
+    Style::default().fg(KIT.text).bg(KIT.panel)
 }
 /// Text that sits deeper than its panel: commands and the raw editor.
 pub(super) fn sunken() -> Style {
@@ -124,8 +118,8 @@ pub(super) fn sunken() -> Style {
         Style::default()
     }
 }
-const RAISED: Color = Color::Rgb(34, 42, 53);
-pub(super) const SUNKEN: Color = Color::Rgb(16, 20, 26);
+const RAISED: Color = KIT.raised;
+pub(super) const SUNKEN: Color = KIT.sunken;
 pub(super) fn mint() -> Style {
     tone(PALETTE.mint)
 }
@@ -229,7 +223,7 @@ pub(super) fn status(word: &str) -> (&'static str, Color) {
     match word {
         "passed" | "succeeded" | "equivalent" | "Equivalent" | "expected_failure"
         | "expected_rejection" => ("✓", PALETTE.mint),
-        "failed" | "timed_out" | "error" | "Different" | "different" => ("✗", Color::Red),
+        "failed" | "timed_out" | "error" | "Different" | "different" => ("✗", PALETTE.wrong),
         "review" => ("!", PALETTE.warning),
         "incomplete" => ("…", PALETTE.lavender),
         "running" => ("▸", PALETTE.mint),
