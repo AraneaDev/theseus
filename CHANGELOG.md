@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.2.3](https://github.com/AraneaDev/theseus/compare/v2.2.2...v2.2.3) (2026-12-25)
+
+
+### Bug Fixes
+
+* show readable records and give the help window room ([#61](https://github.com/AraneaDev/theseus/issues/61)) ([3ae0169](https://github.com/AraneaDev/theseus/commit/3ae0169b0401ad09273c85a6ffc0b3508f36eac5))
+
 ## [2.2.2](https://github.com/AraneaDev/theseus/compare/v2.2.1...v2.2.2) (2026-12-25)
 
 
