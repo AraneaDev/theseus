@@ -3,6 +3,8 @@ mod animation;
 mod app;
 mod chrome;
 mod clipboard;
+#[path = "kit/colours.rs"]
+mod colours;
 mod comparison;
 mod editor;
 pub mod evidence;
