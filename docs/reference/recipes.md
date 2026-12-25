@@ -327,7 +327,7 @@ Checks have unique IDs and named checkpoints. `command` expects a shell exit and
 optional literal stdout substring. An application exit is evaluated only after a
 fresh in-container completion receipt is verified through a separate bounded
 control operation; Docker control failures leave the application status unknown.
-`executable` verifies PATH resolution, absolute path, version argv, exit status,
+`executable` verifies PATH resolution, absolute path (`resolved_path`), version argv, exit status,
 and optional literal output. `present` and `absent` inspect paths (including
 dangling links); `preserved` compares an exact path's content hash, kind, link,
 ownership and mode with configured evidence. Preservation is valid at upgrade
